@@ -307,8 +307,19 @@
                   <input id="qr-student-id" type="text" required readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 font-bold text-sm" />
                 </div>
                 <div>
-                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Student Full Name</label>
-                  <input id="qr-student-name" type="text" required placeholder="e.g. Jordan Rivera" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium" />
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Section</label>
+                  <input id="qr-student-section" type="text" required placeholder="e.g. 6A or Homeroom 102" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">First Name</label>
+                  <input id="qr-student-first-name" type="text" required placeholder="e.g. Jordan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Last Name</label>
+                  <input id="qr-student-last-name" type="text" required placeholder="e.g. Rivera" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium" />
                 </div>
               </div>
 
@@ -339,6 +350,7 @@
                     <div class="flex items-center gap-2 flex-wrap">
                       <h3 id="selected-student-name" class="text-xl font-extrabold tracking-tight">Student Name</h3>
                       <span id="selected-student-id-badge" class="px-2.5 py-0.5 rounded-full bg-black/20 text-xs font-bold tracking-wide">ID: 1001</span>
+                      <span id="selected-student-section-badge" class="px-2.5 py-0.5 rounded-full bg-white/20 border border-white/25 text-xs font-bold tracking-wide">Sec: 6A</span>
                     </div>
                     <div class="flex items-center gap-2 mt-1 text-white/90 text-sm font-semibold">
                       <span id="selected-student-house-icon">🔥</span>
@@ -502,8 +514,11 @@
           <div class="p-4 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input id="roster-search-input" type="text" placeholder="Search by name or student ID..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" />
+              <input id="roster-search-input" type="text" placeholder="Search by ID, first name, last name, or section..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" />
             </div>
+            <select id="roster-section-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500">
+              <option value="all">All Sections</option>
+            </select>
             <select id="roster-house-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500">
               <option value="all">All Houses</option>
             </select>
@@ -514,8 +529,10 @@
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
-                  <th class="py-3 px-4">ID</th>
-                  <th class="py-3 px-4">Student</th>
+                  <th class="py-3 px-4">Student ID</th>
+                  <th class="py-3 px-4">Last Name</th>
+                  <th class="py-3 px-4">First Name</th>
+                  <th class="py-3 px-4">Section</th>
                   <th class="py-3 px-4">House</th>
                   <th class="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -538,17 +555,23 @@
           </div>
 
           <p class="text-xs text-slate-600 leading-relaxed">
-            Upload a CSV or paste one student per line:<br />
-            <code class="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700 font-semibold">StudentID, StudentName, HouseName</code>
+            Upload a CSV or paste one student per line in this exact column order:<br />
+            <code class="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700 font-semibold">StudentID, LastName, FirstName, Section, House</code>
           </p>
 
           <div>
-            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors mb-2">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              Upload .CSV File
-              <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" />
-            </label>
-            <textarea id="csv-textarea" rows="6" placeholder="1001, Maya Lin, Crimson Phoenix&#10;1002, Lucas Grant, Sapphire Wolves&#10;1003, Ava Patel, Emerald Bears" class="w-full p-3 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-xs font-mono"></textarea>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                Upload .CSV File
+                <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" />
+              </label>
+              <button id="download-csv-template-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                Download CSV Template
+              </button>
+            </div>
+            <textarea id="csv-textarea" rows="6" placeholder="StudentID, LastName, FirstName, Section, House&#10;1001, Lin, Maya, 6A, Crimson Phoenix&#10;1002, Grant, Lucas, 6B, Sapphire Wolves&#10;1003, Patel, Ava, 7A, Emerald Bears" class="w-full p-3 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-xs font-mono"></textarea>
           </div>
 
           <button id="import-csv-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2">
@@ -587,13 +610,25 @@
       </div>
       <form id="student-modal-form" class="p-6 space-y-4">
         <input type="hidden" id="modal-edit-original-id" />
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Student ID (Barcode)</label>
-          <input id="modal-student-id" type="text" required placeholder="e.g. 1010" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Student ID (Barcode)</label>
+            <input id="modal-student-id" type="text" required placeholder="e.g. 1010" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Section</label>
+            <input id="modal-student-section" type="text" required placeholder="e.g. 6A" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+          </div>
         </div>
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Full Name</label>
-          <input id="modal-student-name" type="text" required placeholder="e.g. Elena Brooks" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Last Name</label>
+            <input id="modal-student-last-name" type="text" required placeholder="e.g. Brooks" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">First Name</label>
+            <input id="modal-student-first-name" type="text" required placeholder="e.g. Elena" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+          </div>
         </div>
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House</label>
@@ -707,19 +742,14 @@
     const REASONS = [
       { label: "Kindness", icon: "💛" },
       { label: "Teamwork", icon: "🤝" },
-      { label: "Academic Excellence", icon: "📚" },
       { label: "Leadership", icon: "🌟" },
-      { label: "Respect", icon: "🙌" },
+      { label: "Academic Excellence", icon: "📚" },
+      { label: "Responsibility", icon: "✅" },
       { label: "Going Above & Beyond", icon: "🚀" }
     ];
 
     const STARTER_HOUSES = [
-      { id: "house_phoenix", name: "Crimson Phoenix", color: "#dc2626", icon: "🔥", points: 0 },
-      { id: "house_wolves", name: "Sapphire Wolves", color: "#2563eb", icon: "🐺", points: 0 },
-      { id: "house_bears", name: "Emerald Bears", color: "#059669", icon: "🐻", points: 0 },
-      { id: "house_falcons", name: "Amber Falcons", color: "#d97706", icon: "🦅", points: 0 }
-    ];
-
+// ... existing code ... -->
     // ==================== APPLICATION STATE ====================
     const state = {
       user: null,
@@ -727,196 +757,51 @@
       displayMode: false,
       houses: [],
       students: [],
-      pointLogs: [],
+      pointAwards: [],
       selectedStudent: null,
       selectedPoints: 5,
       selectedReason: "Kindness",
       feedHouseFilter: "all",
       rosterSearch: "",
+      rosterSectionFilter: "all",
       rosterHouseFilter: "all",
       confirmCallback: null
     };
+// ... existing code ... -->
+    function getStudentFullName(student) {
+      if (!student) return "Unknown Student";
+      const full = `${student.firstName || ""} ${student.lastName || ""}`.trim();
+      return full || student.name || student.studentId || "Unknown Student";
+    }
 
-    let html5QrCode = null;
-    let isCameraRunning = false;
-    let lastScannedCode = "";
-    let lastScannedTime = 0;
-
-    // ==================== HELPER UTILITIES ====================
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    function normalizeStudentDoc(docSnap) {
+      const data = docSnap.data() || {};
+      const studentId = String(data.studentId || data.id || docSnap.id).trim();
+      let firstName = (data.firstName || "").trim();
+      let lastName = (data.lastName || "").trim();
+      if (!firstName && !lastName && data.name) {
+        const parts = String(data.name).trim().split(/\s+/);
+        firstName = parts[0] || "";
+        lastName = parts.slice(1).join(" ");
+      }
+      return {
+        studentId,
+        lastName,
+        firstName,
+        section: String(data.section || "").trim(),
+        houseId: data.houseId || ""
+      };
     }
 
     function getInitials(name) {
-      return (name || "?")
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map(p => p[0]?.toUpperCase() || "")
-        .join("");
-    }
-
-    function getHouseById(houseId) {
-      return state.houses.find(h => h.id === houseId) || { id: houseId, name: "Unassigned", color: "#64748b", icon: "🏫", points: 0 };
-    }
-
-    function formatRelativeTime(ts) {
-      if (!ts) return "Just now";
-      const ms = typeof ts.toMillis === "function" ? ts.toMillis() : Number(ts);
-      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-      if (diffSec < 15) return "Just now";
-      if (diffSec < 60) return `${diffSec}s ago`;
-      const diffMin = Math.floor(diffSec / 60);
-      if (diffMin < 60) return `${diffMin}m ago`;
-      const diffHr = Math.floor(diffMin / 60);
-      if (diffHr < 24) return `${diffHr}h ago`;
-      return `${Math.floor(diffHr / 24)}d ago`;
-    }
-
-    function showToast(title, message = "", type = "success") {
-      const container = document.getElementById("toast-container");
-      const toast = document.createElement("div");
-      const styles = {
-        success: "bg-emerald-600 text-white shadow-emerald-200",
-        error: "bg-rose-600 text-white shadow-rose-200",
-        warning: "bg-amber-600 text-white shadow-amber-200",
-        info: "bg-slate-900 text-white shadow-slate-300"
-      };
-      const iconName = type === "error" ? "alert-circle" : type === "warning" ? "lock" : type === "info" ? "info" : "sparkles";
-      toast.className = `pointer-events-auto rounded-2xl p-4 shadow-lg flex items-start gap-3 pop-in ${styles[type] || styles.success}`;
-      toast.innerHTML = `
-        <div class="mt-0.5 shrink-0"><i data-lucide="${iconName}" class="w-5 h-5"></i></div>
-        <div class="flex-1 min-w-0">
-          <p class="text-sm font-extrabold leading-tight">${escapeHtml(title)}</p>
-          ${message ? `<p class="text-xs opacity-90 mt-0.5 leading-snug">${escapeHtml(message)}</p>` : ""}
-        </div>
-      `;
-      container.appendChild(toast);
-      lucide.createIcons({ nodes: [toast] });
-      setTimeout(() => {
-        toast.style.opacity = "0";
-        toast.style.transform = "translateY(-8px)";
-        toast.style.transition = "all 0.25s ease";
-        setTimeout(() => toast.remove(), 250);
-      }, 3800);
-    }
-
-    function openConfirmModal(title, message, onConfirm) {
-      document.getElementById("confirm-modal-title").textContent = title;
-      document.getElementById("confirm-modal-msg").textContent = message;
-      state.confirmCallback = onConfirm;
-      document.getElementById("confirm-modal").classList.remove("hidden");
-    }
-
-    function requireSignedIn() {
-      if (!state.user) {
-        showToast(
-          "Sign In Required",
-          "Please click 'Sign in with Google' at the top right with your school email to make changes.",
-          "warning"
-        );
-        return false;
-      }
-      return true;
-    }
-
-    function handleFirestoreError(err, actionLabel = "complete this action") {
-      console.error(`Firestore error (${actionLabel}):`, err);
-      if (err?.code === "permission-denied") {
-        showToast(
-          "Permission Denied",
-          "Your Google account does not have write access. Please sign in with an authorized school district email.",
-          "error"
-        );
-      } else {
-        showToast("Error", `Could not ${actionLabel}. ${err?.message || ""}`, "error");
-      }
-    }
-
-    // ==================== AUTHENTICATION ====================
-    async function triggerGoogleSignIn() {
-      try {
-        await signInWithPopup(auth, googleProvider);
-      } catch (err) {
-        console.error("Sign-in error:", err);
-        if (err.code === "auth/unauthorized-domain") {
-          showToast(
-            "Domain Not Authorized",
-            "Add this website's domain in Firebase Console -> Authentication -> Settings -> Authorized domains.",
-            "error"
-          );
-        } else if (err.code !== "auth/popup-closed-by-user") {
-          showToast("Sign-In Failed", err.message, "error");
-        }
-      }
-    }
-
-    onAuthStateChanged(auth, (user) => {
-      state.user = user;
-      const signInBtn = document.getElementById("google-signin-btn");
-      const profilePill = document.getElementById("user-profile-pill");
-      const viewOnlyBanner = document.getElementById("view-only-banner");
-      const authBadge = document.getElementById("auth-status-badge");
-      const teacherInput = document.getElementById("teacher-name-input");
-
-      if (user) {
-        signInBtn.classList.add("hidden");
-        profilePill.classList.remove("hidden");
-        profilePill.classList.add("flex");
-        viewOnlyBanner.classList.add("hidden");
-
-        document.getElementById("header-user-name").textContent = user.displayName || "Staff Member";
-        document.getElementById("header-user-email").textContent = user.email || "";
-
-        authBadge.textContent = "Signed In";
-        authBadge.className = "hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700";
-
-        if (!teacherInput.value.trim()) {
-          teacherInput.value = user.displayName || user.email || "";
-        }
-      } else {
-        signInBtn.classList.remove("hidden");
-        profilePill.classList.add("hidden");
-        profilePill.classList.remove("flex");
-        if (!state.displayMode) viewOnlyBanner.classList.remove("hidden");
-
-        authBadge.textContent = "View-Only";
-        authBadge.className = "hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600";
-      }
-
-      updateSeedBanners();
-    });
-
-    // ==================== REAL-TIME FIRESTORE SUBSCRIPTIONS ====================
-    function initFirestoreListeners() {
-      // 1. Houses collection
-      onSnapshot(
-        collection(db, "houses"),
-        (snapshot) => {
-          state.houses = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-          document.getElementById("sync-dot").className = "w-2 h-2 rounded-full bg-emerald-500";
-          document.getElementById("sync-status").textContent = "Connected to Firebase";
-          renderAll();
-        },
-        (err) => {
-          document.getElementById("sync-dot").className = "w-2 h-2 rounded-full bg-rose-500";
-          document.getElementById("sync-status").textContent = "Connection Error";
-          handleFirestoreError(err, "sync houses");
-        }
-      );
-
+// ... existing code ... -->
       // 2. Students collection
       onSnapshot(
         collection(db, "students"),
         (snapshot) => {
-          state.students = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+          state.students = snapshot.docs.map(normalizeStudentDoc);
           if (state.selectedStudent) {
-            const refreshed = state.students.find(s => s.id === state.selectedStudent.id);
+            const refreshed = state.students.find(s => s.studentId === state.selectedStudent.studentId);
             if (refreshed) state.selectedStudent = refreshed;
           }
           renderAll();
@@ -924,92 +809,27 @@
         (err) => handleFirestoreError(err, "sync students")
       );
 
-      // 3. Point Logs collection (latest 50)
-      const logsQuery = query(collection(db, "pointLogs"), orderBy("timestamp", "desc"), limit(50));
+      // 3. Point Awards collection (latest 50)
+      const awardsQuery = query(collection(db, "pointAwards"), orderBy("createdAt", "desc"), limit(50));
       onSnapshot(
-        logsQuery,
+        awardsQuery,
         (snapshot) => {
-          state.pointLogs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+          state.pointAwards = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
           renderFeed();
           lucide.createIcons();
         },
-        (err) => handleFirestoreError(err, "sync point logs")
+        (err) => handleFirestoreError(err, "sync point awards")
       );
     }
-
-    // ==================== FIRESTORE WRITE OPERATIONS ====================
-    async function seedStarterHouses() {
-      if (!requireSignedIn()) return;
-      try {
-        const batch = writeBatch(db);
-        for (const h of STARTER_HOUSES) {
-          batch.set(doc(db, "houses", h.id), {
-            name: h.name,
-            color: h.color,
-            icon: h.icon,
-            points: h.points
-          });
-        }
-        await batch.commit();
-        showToast("Starter Houses Created!", "4 default houses are now live in Firebase.");
-      } catch (err) {
-        handleFirestoreError(err, "initialize default houses");
-      }
-    }
-
-    async function saveHouse(houseData, existingId = null) {
-      if (!requireSignedIn()) return false;
-      try {
-        if (existingId) {
-          await updateDoc(doc(db, "houses", existingId), {
-            name: houseData.name.trim(),
-            color: houseData.color,
-            icon: houseData.icon.trim() || "🏫"
-          });
-          showToast("House Updated", `${houseData.name} saved.`);
-        } else {
-          const newId = "house_" + Date.now();
-          await setDoc(doc(db, "houses", newId), {
-            name: houseData.name.trim(),
-            color: houseData.color,
-            icon: houseData.icon.trim() || "🏫",
-            points: 0
-          });
-          showToast("House Added", `${houseData.name} created.`);
-        }
-        return true;
-      } catch (err) {
-        handleFirestoreError(err, "save house");
-        return false;
-      }
-    }
-
-    async function resetHousePoints(houseId, houseName) {
-      if (!requireSignedIn()) return;
-      try {
-        await updateDoc(doc(db, "houses", houseId), { points: 0 });
-        showToast("Points Reset", `${houseName} points reset to 0.`, "info");
-      } catch (err) {
-        handleFirestoreError(err, "reset house points");
-      }
-    }
-
-    async function deleteHouse(houseId, houseName) {
-      if (!requireSignedIn()) return;
-      try {
-        await deleteDoc(doc(db, "houses", houseId));
-        showToast("House Deleted", `${houseName} was removed.`, "info");
-      } catch (err) {
-        handleFirestoreError(err, "delete house");
-      }
-    }
-
+// ... existing code ... -->
     async function saveStudent(studentData, originalId = null) {
       if (!requireSignedIn()) return null;
-      const cleanId = studentData.id.trim();
+      const cleanId = studentData.studentId.trim();
       const payload = {
-        id: cleanId,
-        name: studentData.name.trim(),
+        studentId: cleanId,
+        lastName: studentData.lastName.trim(),
+        firstName: studentData.firstName.trim(),
+        section: studentData.section.trim(),
         houseId: studentData.houseId
       };
       try {
@@ -1028,114 +848,55 @@
       if (!requireSignedIn()) return;
       try {
         await deleteDoc(doc(db, "students", studentId));
-        if (state.selectedStudent?.id === studentId) clearSelectedStudent();
+        if (state.selectedStudent?.studentId === studentId) clearSelectedStudent();
         showToast("Student Removed", "Student deleted from roster.", "info");
       } catch (err) {
         handleFirestoreError(err, "delete student");
       }
     }
 
-    async function awardPointsToStudent({ student, points, reason, note, teacher }) {
+    async function awardPointsToStudent({ student, points, reason, note, teacherName }) {
       if (!requireSignedIn()) return false;
       const house = getHouseById(student.houseId);
+      const pts = Number(points);
       try {
-        // 1. Write point log entry
-        await addDoc(collection(db, "pointLogs"), {
-          studentId: student.id,
-          studentName: student.name,
+        const batch = writeBatch(db);
+        const awardRef = doc(collection(db, "pointAwards"));
+        batch.set(awardRef, {
+          studentId: student.studentId,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          section: student.section,
           houseId: student.houseId,
           houseName: house.name,
-          points: Number(points),
+          points: pts,
           reason,
           note: note.trim(),
-          teacher: teacher.trim(),
+          teacherName: teacherName.trim(),
           teacherEmail: state.user?.email || "",
-          timestamp: serverTimestamp()
+          createdAt: serverTimestamp()
         });
 
-        // 2. Atomically increment the house's points
-        await updateDoc(doc(db, "houses", student.houseId), {
-          points: increment(Number(points))
+        batch.update(doc(db, "houses", student.houseId), {
+          points: increment(pts)
         });
 
-        showToast(`+${points} Points Awarded!`, `${student.name} earned points for ${house.name}.`);
+        await batch.commit();
+
+        showToast(`+${pts} Points Awarded!`, `${getStudentFullName(student)} earned points for ${house.name}.`);
         return true;
       } catch (err) {
         handleFirestoreError(err, "award points");
         return false;
       }
     }
-
-    // ==================== BARCODE SCANNER (html5-qrcode) ====================
-    async function startCameraScanner() {
-      const errorBox = document.getElementById("camera-error");
-      const errorMsg = document.getElementById("camera-error-msg");
-      errorBox.classList.add("hidden");
-
-      if (typeof Html5Qrcode === "undefined") {
-        errorMsg.textContent = "Barcode scanner library failed to load. Please use the USB/Manual ID input.";
-        errorBox.classList.remove("hidden");
-        return;
-      }
-
-      try {
-        document.getElementById("camera-placeholder").classList.add("hidden");
-        if (!html5QrCode) {
-          html5QrCode = new Html5Qrcode("barcode-reader");
-        }
-
-        const formatsToSupport = [
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.QR_CODE
-        ];
-
-        await html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 120 }, formatsToSupport },
-          (decodedText) => {
-            const now = Date.now();
-            if (decodedText === lastScannedCode && now - lastScannedTime < 2500) return;
-            lastScannedCode = decodedText;
-            lastScannedTime = now;
-            handleStudentLookup(decodedText.trim());
-          },
-          () => {}
-        );
-
-        isCameraRunning = true;
-        document.getElementById("start-camera-btn").classList.add("hidden");
-        document.getElementById("stop-camera-btn").classList.remove("hidden");
-      } catch (err) {
-        console.error("Camera error:", err);
-        document.getElementById("camera-placeholder").classList.remove("hidden");
-        errorMsg.textContent = "Camera access denied or unavailable. Make sure you are on HTTPS and have allowed camera permissions.";
-        errorBox.classList.remove("hidden");
-      }
-    }
-
-    async function stopCameraScanner() {
-      if (html5QrCode && isCameraRunning) {
-        try {
-          await html5QrCode.stop();
-        } catch (err) {
-          console.warn("Stop camera warning:", err);
-        }
-      }
-      isCameraRunning = false;
-      document.getElementById("start-camera-btn").classList.remove("hidden");
-      document.getElementById("stop-camera-btn").classList.add("hidden");
-      document.getElementById("camera-placeholder").classList.remove("hidden");
-    }
-
+// ... existing code ... -->
     // ==================== STUDENT LOOKUP ====================
     function handleStudentLookup(rawId) {
       const id = (rawId || "").trim();
       if (!id) return;
 
-      const student = state.students.find(s => s.id.toLowerCase() === id.toLowerCase());
+      const student = state.students.find(s => s.studentId.toLowerCase() === id.toLowerCase());
       const emptyEl = document.getElementById("scan-empty-state");
       const quickRegEl = document.getElementById("quick-register-card");
       const awardEl = document.getElementById("award-card");
@@ -1152,31 +913,18 @@
         awardEl.classList.add("hidden");
         quickRegEl.classList.remove("hidden");
         document.getElementById("qr-student-id").value = id;
-        document.getElementById("qr-student-name").value = "";
-        document.getElementById("qr-student-name").focus();
+        document.getElementById("qr-student-first-name").value = "";
+        document.getElementById("qr-student-last-name").value = "";
+        document.getElementById("qr-student-section").value = "";
+        document.getElementById("qr-student-first-name").focus();
       }
     }
-
-    function clearSelectedStudent() {
-      state.selectedStudent = null;
-      document.getElementById("award-card").classList.add("hidden");
-      document.getElementById("quick-register-card").classList.add("hidden");
-      document.getElementById("scan-empty-state").classList.remove("hidden");
-      document.getElementById("manual-id-input").value = "";
-      document.getElementById("manual-id-input").focus();
-    }
-
-    // ==================== RENDERING ====================
-    function updateSeedBanners() {
-      const showSeed = Boolean(state.user && state.houses.length === 0);
-      document.getElementById("seed-houses-banner").classList.toggle("hidden", !showSeed);
-      document.getElementById("seed-houses-btn-manage").classList.toggle("hidden", !showSeed);
-    }
-
+// ... existing code ... -->
     function renderAll() {
       updateSeedBanners();
       renderReasonChips();
       renderHouseDropdowns();
+      renderSectionDropdown();
       renderSelectedStudentCard();
       renderLeaderboard();
       renderFeed();
@@ -1184,136 +932,39 @@
       renderStudentRoster();
       lucide.createIcons();
     }
-
-    function renderReasonChips() {
-      const container = document.getElementById("reason-chips");
-      container.innerHTML = REASONS.map(r => {
-        const active = state.selectedReason === r.label;
-        return `
-          <button type="button" data-reason="${escapeHtml(r.label)}" class="reason-chip-btn px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
-            active
-              ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-              : "bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50"
-          }">
-            <span>${r.icon}</span>
-            <span>${escapeHtml(r.label)}</span>
-          </button>
-        `;
-      }).join("");
-    }
-
-    function renderHouseDropdowns() {
-      const opts = state.houses.length
-        ? state.houses.map(h => `<option value="${escapeHtml(h.id)}">${h.icon || "🏫"} ${escapeHtml(h.name)}</option>`).join("")
-        : `<option value="">No houses yet</option>`;
-
-      const ids = ["qr-student-house", "modal-student-house", "roster-house-filter", "feed-house-filter-select"];
-      ids.forEach(elId => {
-        const el = document.getElementById(elId);
-        const prev = el.value;
-        if (elId === "roster-house-filter" || elId === "feed-house-filter-select") {
-          el.innerHTML = `<option value="all">All Houses</option>` + (state.houses.length ? opts : "");
-        } else {
-          el.innerHTML = opts;
-        }
-        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
-      });
+// ... existing code ... -->
+    function renderSectionDropdown() {
+      const el = document.getElementById("roster-section-filter");
+      const prev = el.value;
+      const sections = [...new Set(state.students.map(s => s.section).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      el.innerHTML = `<option value="all">All Sections</option>` + sections.map(sec => `<option value="${escapeHtml(sec)}">${escapeHtml(sec)}</option>`).join("");
+      if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
     }
 
     function renderSelectedStudentCard() {
       if (!state.selectedStudent) return;
       const student = state.selectedStudent;
+      const fullName = getStudentFullName(student);
       const house = getHouseById(student.houseId);
 
       document.getElementById("selected-student-banner").style.background = `linear-gradient(135deg, ${house.color} 0%, #1e293b 160%)`;
-      document.getElementById("selected-student-avatar").textContent = getInitials(student.name);
-      document.getElementById("selected-student-name").textContent = student.name;
-      document.getElementById("selected-student-id-badge").textContent = `ID: ${student.id}`;
+      document.getElementById("selected-student-avatar").textContent = getInitials(fullName);
+      document.getElementById("selected-student-name").textContent = fullName;
+      document.getElementById("selected-student-id-badge").textContent = `ID: ${student.studentId}`;
+      const secBadge = document.getElementById("selected-student-section-badge");
+      if (student.section) {
+        secBadge.textContent = `Sec: ${student.section}`;
+        secBadge.classList.remove("hidden");
+      } else {
+        secBadge.classList.add("hidden");
+      }
       document.getElementById("selected-student-house-icon").textContent = house.icon || "🏫";
       document.getElementById("selected-student-house-name").textContent = house.name;
     }
-
-    function renderLeaderboard() {
-      const container = document.getElementById("house-leaderboard-list");
-      const isDark = state.displayMode;
-
-      if (state.houses.length === 0) {
-        container.innerHTML = `
-          <div class="rounded-2xl p-10 text-center border ${isDark ? "bg-white/5 border-white/10 text-slate-300" : "bg-white border-slate-200 text-slate-500"}">
-            <p class="font-bold text-base">No houses created yet.</p>
-            <p class="text-xs mt-1">Sign in and click "Initialize Default Houses" or add houses in the Manage tab.</p>
-          </div>
-        `;
-        return;
-      }
-
-      const ranked = [...state.houses]
-        .map(h => ({ ...h, points: Number(h.points) || 0 }))
-        .sort((a, b) => b.points - a.points);
-
-      const maxPoints = Math.max(1, ...ranked.map(h => h.points));
-
-      container.innerHTML = ranked.map((house, index) => {
-        const rank = index + 1;
-        const pct = Math.round((house.points / maxPoints) * 100);
-        const rankBadge =
-          rank === 1 ? "bg-amber-400 text-amber-950" :
-          rank === 2 ? "bg-slate-300 text-slate-900" :
-          rank === 3 ? "bg-amber-700 text-amber-50" :
-          "bg-slate-100 text-slate-600";
-
-        return `
-          <div class="rounded-2xl p-5 border transition-all ${
-            isDark
-              ? "bg-white/10 border-white/15 backdrop-blur-md text-white shadow-xl"
-              : "bg-white border-slate-200 shadow-sm hover:shadow-md"
-          }">
-            <div class="flex items-center justify-between gap-4 mb-3">
-              <div class="flex items-center gap-3.5 min-w-0">
-                <div class="w-10 h-10 rounded-xl font-black text-base flex items-center justify-center shrink-0 shadow-sm ${rankBadge}">
-                  #${rank}
-                </div>
-                <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0" style="background-color: ${house.color}22; border: 2px solid ${house.color}66;">
-                  ${house.icon || "🏫"}
-                </div>
-                <div class="min-w-0">
-                  <h3 class="text-lg sm:text-xl font-extrabold truncate">${escapeHtml(house.name)}</h3>
-                </div>
-              </div>
-              <div class="text-right shrink-0">
-                <div class="text-2xl sm:text-3xl font-black tracking-tight" style="color: ${isDark ? "#ffffff" : house.color};">
-                  ${house.points.toLocaleString()}
-                </div>
-                <div class="text-[11px] font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-400"}">Points</div>
-              </div>
-            </div>
-            <div class="w-full h-3.5 rounded-full overflow-hidden ${isDark ? "bg-white/10" : "bg-slate-100"}">
-              <div class="h-full rounded-full transition-all duration-700 ease-out" style="width: ${Math.max(4, pct)}%; background-color: ${house.color};"></div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderFeed() {
-      const isDark = state.displayMode;
-      const feedCard = document.getElementById("feed-card");
-      const feedHeader = document.getElementById("feed-header");
-      const filterSelect = document.getElementById("feed-house-filter-select");
-
-      if (isDark) {
-        feedCard.className = "lg:col-span-5 rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md text-white shadow-xl overflow-hidden flex flex-col max-h-[76vh]";
-        feedHeader.className = "p-4 sm:p-5 border-b border-white/10 space-y-3";
-        filterSelect.className = "px-2.5 py-1 rounded-lg border border-white/20 bg-slate-900/70 text-xs font-bold text-white outline-none";
-      } else {
-        feedCard.className = "lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[680px]";
-        feedHeader.className = "p-4 sm:p-5 border-b border-slate-100 space-y-3";
-        filterSelect.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500";
-      }
-
+// ... existing code ... -->
       const filtered = state.feedHouseFilter === "all"
-        ? state.pointLogs
-        : state.pointLogs.filter(log => log.houseId === state.feedHouseFilter);
+        ? state.pointAwards
+        : state.pointAwards.filter(award => award.houseId === state.feedHouseFilter);
 
       const listEl = document.getElementById("points-feed-list");
       if (filtered.length === 0) {
@@ -1321,8 +972,9 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map(log => {
-        const house = getHouseById(log.houseId);
+      listEl.innerHTML = filtered.map(award => {
+        const house = getHouseById(award.houseId);
+        const fullName = `${award.firstName || ""} ${award.lastName || ""}`.trim() || award.studentName || award.studentId;
         return `
           <div class="p-3.5 rounded-xl border transition-all ${
             isDark ? "bg-white/5 border-white/10" : "bg-slate-50/80 border-slate-100 hover:bg-white hover:shadow-sm"
@@ -1330,70 +982,53 @@
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-extrabold text-sm">${escapeHtml(log.studentName)}</span>
+                  <span class="font-extrabold text-sm">${escapeHtml(fullName)}</span>
+                  ${award.section ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${isDark ? "bg-white/15 text-slate-200" : "bg-slate-200/80 text-slate-700"}">${escapeHtml(award.section)}</span>` : ""}
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background-color: ${house.color};">
                     <span>${house.icon || "🏫"}</span>
                     <span>${escapeHtml(house.name)}</span>
                   </span>
                 </div>
                 <p class="text-xs font-semibold mt-1 ${isDark ? "text-indigo-300" : "text-indigo-700"}">
-                  ${escapeHtml(log.reason)}${log.note ? ` — <span class="font-normal ${isDark ? "text-slate-300" : "text-slate-600"}">${escapeHtml(log.note)}</span>` : ""}
+                  ${escapeHtml(award.reason)}${award.note ? ` — <span class="font-normal ${isDark ? "text-slate-300" : "text-slate-600"}">${escapeHtml(award.note)}</span>` : ""}
                 </p>
                 <p class="text-[11px] mt-1 ${isDark ? "text-slate-400" : "text-slate-400"}">
-                  By <span class="font-semibold">${escapeHtml(log.teacher || "Staff")}</span> • ${formatRelativeTime(log.timestamp)}
+                  By <span class="font-semibold">${escapeHtml(award.teacherName || award.teacher || "Staff")}</span> • ${formatRelativeTime(award.createdAt || award.timestamp)}
                 </p>
               </div>
               <div class="px-2.5 py-1 rounded-xl font-black text-sm shrink-0 bg-emerald-500/15 text-emerald-500 border border-emerald-500/20">
-                +${log.points}
+                +${award.points}
               </div>
             </div>
           </div>
         `;
       }).join("");
     }
-
-    function renderHouseManagement() {
-      const grid = document.getElementById("house-settings-grid");
-      if (state.houses.length === 0) {
-        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No houses yet. Click "Add House" or "Initialize Default Houses" above.</div>`;
-        return;
-      }
-
-      grid.innerHTML = state.houses.map(h => `
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0" style="background-color: ${h.color}20; border: 2px solid ${h.color}55;">
-              ${h.icon || "🏫"}
-            </div>
-            <div class="min-w-0">
-              <h4 class="font-extrabold text-slate-900 truncate">${escapeHtml(h.name)}</h4>
-              <p class="text-xs font-bold" style="color: ${h.color};">${(Number(h.points) || 0).toLocaleString()} pts</p>
-            </div>
-          </div>
-          <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-100">
-            <button type="button" data-edit-house="${escapeHtml(h.id)}" class="edit-house-btn flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">Edit</button>
-            <button type="button" data-reset-house="${escapeHtml(h.id)}" class="reset-house-btn py-1.5 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold transition-colors" title="Reset Points to 0">Reset</button>
-            <button type="button" data-delete-house="${escapeHtml(h.id)}" class="delete-house-btn p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete House">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-      `).join("");
-    }
-
+// ... existing code ... -->
     function renderStudentRoster() {
       const tbody = document.getElementById("student-roster-tbody");
       const q = state.rosterSearch.toLowerCase().trim();
+      const sf = state.rosterSectionFilter;
       const hf = state.rosterHouseFilter;
 
       const filtered = state.students
-        .filter(s => (hf === "all" || s.houseId === hf) && (!q || s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .filter(s => {
+          const matchesHouse = hf === "all" || s.houseId === hf;
+          const matchesSection = sf === "all" || s.section === sf;
+          const matchesQuery =
+            !q ||
+            s.studentId.toLowerCase().includes(q) ||
+            s.firstName.toLowerCase().includes(q) ||
+            s.lastName.toLowerCase().includes(q) ||
+            s.section.toLowerCase().includes(q);
+          return matchesHouse && matchesSection && matchesQuery;
+        })
+        .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
 
       document.getElementById("roster-count-text").textContent = `${state.students.length} students registered`;
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="py-10 text-center text-slate-400 text-sm">No matching students found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">No matching students found.</td></tr>`;
         return;
       }
 
@@ -1401,8 +1036,12 @@
         const house = getHouseById(s.houseId);
         return `
           <tr class="hover:bg-slate-50/80 transition-colors">
-            <td class="py-3 px-4 font-mono text-xs font-bold text-slate-500">${escapeHtml(s.id)}</td>
-            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(s.name)}</td>
+            <td class="py-3 px-4 font-mono text-xs font-bold text-slate-500">${escapeHtml(s.studentId)}</td>
+            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(s.lastName)}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(s.firstName)}</td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">${escapeHtml(s.section || "—")}</span>
+            </td>
             <td class="py-3 px-4">
               <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-white" style="background-color: ${house.color};">
                 <span>${house.icon || "🏫"}</span>
@@ -1411,10 +1050,10 @@
             </td>
             <td class="py-3 px-4 text-right">
               <div class="inline-flex items-center gap-1">
-                <button type="button" data-edit-student="${escapeHtml(s.id)}" class="edit-student-btn p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="Edit student">
+                <button type="button" data-edit-student="${escapeHtml(s.studentId)}" class="edit-student-btn p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="Edit student">
                   <i data-lucide="pencil" class="w-4 h-4"></i>
                 </button>
-                <button type="button" data-delete-student="${escapeHtml(s.id)}" class="delete-student-btn p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete student">
+                <button type="button" data-delete-student="${escapeHtml(s.studentId)}" class="delete-student-btn p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete student">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -1423,88 +1062,7 @@
         `;
       }).join("");
     }
-
-    // ==================== NAVIGATION & TV DISPLAY MODE ====================
-    function switchTab(tabName) {
-      state.activeTab = tabName;
-      if (tabName !== "scan" && isCameraRunning) stopCameraScanner();
-
-      document.querySelectorAll(".tab-view").forEach(el => el.classList.add("hidden"));
-      document.getElementById(`view-${tabName}`).classList.remove("hidden");
-
-      document.querySelectorAll(".nav-tab-btn").forEach(btn => {
-        const active = btn.dataset.tab === tabName;
-        btn.className = active
-          ? "nav-tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all bg-white text-indigo-600 shadow-sm"
-          : "nav-tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 hover:text-slate-900";
-      });
-
-      document.querySelectorAll(".mobile-tab-btn").forEach(btn => {
-        const active = btn.dataset.tab === tabName;
-        btn.className = active
-          ? "mobile-tab-btn flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-indigo-600 font-bold text-[11px]"
-          : "mobile-tab-btn flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]";
-      });
-    }
-
-    function setDisplayMode(enabled) {
-      state.displayMode = enabled;
-      if (enabled) {
-        switchTab("leaderboard");
-        document.body.classList.add("display-mode");
-        document.getElementById("main-header").classList.add("hidden");
-        document.getElementById("view-only-banner").classList.add("hidden");
-        document.getElementById("mobile-bottom-nav").classList.add("hidden");
-        document.getElementById("leaderboard-controls").classList.add("hidden");
-        document.getElementById("display-mode-header").classList.remove("hidden");
-        document.getElementById("main-container").classList.replace("max-w-6xl", "max-w-7xl");
-      } else {
-        document.body.classList.remove("display-mode");
-        document.getElementById("main-header").classList.remove("hidden");
-        if (!state.user) document.getElementById("view-only-banner").classList.remove("hidden");
-        document.getElementById("mobile-bottom-nav").classList.remove("hidden");
-        document.getElementById("leaderboard-controls").classList.remove("hidden");
-        document.getElementById("display-mode-header").classList.add("hidden");
-        document.getElementById("main-container").classList.replace("max-w-7xl", "max-w-6xl");
-      }
-      renderLeaderboard();
-      renderFeed();
-      lucide.createIcons();
-    }
-
-    // ==================== EVENT LISTENERS ====================
-    function setupEventListeners() {
-      // Auth buttons
-      document.getElementById("google-signin-btn").addEventListener("click", triggerGoogleSignIn);
-      document.getElementById("banner-signin-btn").addEventListener("click", triggerGoogleSignIn);
-      document.getElementById("google-signout-btn").addEventListener("click", async () => {
-        await signOut(auth);
-        showToast("Signed Out", "You are now in View-Only mode.", "info");
-      });
-
-      // Seed Default Houses triggers
-      document.querySelectorAll(".seed-houses-trigger").forEach(btn => {
-        btn.addEventListener("click", seedStarterHouses);
-      });
-
-      // Tabs & Display Mode
-      document.querySelectorAll(".nav-tab-btn, .mobile-tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-      });
-      document.getElementById("header-display-btn").addEventListener("click", () => setDisplayMode(true));
-      document.getElementById("enter-display-mode-btn").addEventListener("click", () => setDisplayMode(true));
-      document.getElementById("exit-display-mode-btn").addEventListener("click", () => setDisplayMode(false));
-
-      // Camera controls
-      document.getElementById("start-camera-btn").addEventListener("click", startCameraScanner);
-      document.getElementById("stop-camera-btn").addEventListener("click", stopCameraScanner);
-
-      // Manual / USB barcode lookup
-      document.getElementById("manual-lookup-form").addEventListener("submit", (e) => {
-        e.preventDefault();
-        handleStudentLookup(document.getElementById("manual-id-input").value);
-      });
-
+// ... existing code ... -->
       // Demo scan buttons
       document.getElementById("demo-random-btn").addEventListener("click", () => {
         if (state.students.length === 0) {
@@ -1512,160 +1070,62 @@
           return;
         }
         const s = state.students[Math.floor(Math.random() * state.students.length)];
-        document.getElementById("manual-id-input").value = s.id;
-        handleStudentLookup(s.id);
+        document.getElementById("manual-id-input").value = s.studentId;
+        handleStudentLookup(s.studentId);
       });
-
-      document.getElementById("demo-unknown-btn").addEventListener("click", () => {
-        const randId = String(Math.floor(2000 + Math.random() * 7999));
-        document.getElementById("manual-id-input").value = randId;
-        handleStudentLookup(randId);
-      });
-
-      // Clear student / Cancel quick reg
-      document.getElementById("clear-selected-student-btn").addEventListener("click", clearSelectedStudent);
-      document.getElementById("cancel-quick-reg-btn").addEventListener("click", clearSelectedStudent);
-
+// ... existing code ... -->
       // Quick Register Student submit
       document.getElementById("quick-register-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         if (!requireSignedIn()) return;
-        const id = document.getElementById("qr-student-id").value.trim();
-        const name = document.getElementById("qr-student-name").value.trim();
+        const studentId = document.getElementById("qr-student-id").value.trim();
+        const firstName = document.getElementById("qr-student-first-name").value.trim();
+        const lastName = document.getElementById("qr-student-last-name").value.trim();
+        const section = document.getElementById("qr-student-section").value.trim();
         const houseId = document.getElementById("qr-student-house").value;
-        if (!id || !name || !houseId) {
-          showToast("Missing Info", "Please enter a name and select a house.", "warning");
+        if (!studentId || !firstName || !lastName || !section || !houseId) {
+          showToast("Missing Info", "Please fill in First Name, Last Name, Section, and House.", "warning");
           return;
         }
-        const saved = await saveStudent({ id, name, houseId });
+        const saved = await saveStudent({ studentId, lastName, firstName, section, houseId });
         if (saved) {
-          showToast("Student Registered!", `${name} added to ${getHouseById(houseId).name}.`);
-          // Immediately select the new student
+          showToast("Student Registered!", `${firstName} ${lastName} (${section}) added to ${getHouseById(houseId).name}.`);
           state.selectedStudent = saved;
           document.getElementById("quick-register-card").classList.add("hidden");
           document.getElementById("award-card").classList.remove("hidden");
           renderSelectedStudentCard();
         }
       });
-
-      // Point presets & custom input
-      document.querySelectorAll(".point-preset-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const pts = Number(btn.dataset.points);
-          state.selectedPoints = pts;
-          document.getElementById("custom-points-input").value = pts;
-          document.getElementById("submit-award-label").textContent = `Award +${pts} Points`;
-          document.querySelectorAll(".point-preset-btn").forEach(b => {
-            const active = Number(b.dataset.points) === pts;
-            b.className = active
-              ? "point-preset-btn py-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 font-extrabold text-base text-indigo-700 transition-all"
-              : "point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-indigo-500 hover:bg-indigo-50 transition-all";
-          });
-        });
-      });
-
-      document.getElementById("custom-points-input").addEventListener("input", (e) => {
-        const pts = Math.max(1, Number(e.target.value) || 1);
-        state.selectedPoints = pts;
-        document.getElementById("submit-award-label").textContent = `Award +${pts} Point${pts === 1 ? "" : "s"}`;
-      });
-
-      // Reason chips
-      document.getElementById("reason-chips").addEventListener("click", (e) => {
-        const btn = e.target.closest(".reason-chip-btn");
-        if (!btn) return;
-        state.selectedReason = btn.dataset.reason;
-        renderReasonChips();
-      });
-
+// ... existing code ... -->
       // Award points submit
       document.getElementById("award-points-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         if (!state.selectedStudent) return;
         const points = Math.max(1, Number(document.getElementById("custom-points-input").value) || 1);
         const note = document.getElementById("award-note-input").value;
-        const teacher = document.getElementById("teacher-name-input").value || state.user?.displayName || "Staff";
+        const teacherName = document.getElementById("teacher-name-input").value || state.user?.displayName || "Staff";
 
         const ok = await awardPointsToStudent({
           student: state.selectedStudent,
           points,
           reason: state.selectedReason,
           note,
-          teacher
+          teacherName
         });
         if (ok) {
           document.getElementById("award-note-input").value = "";
           clearSelectedStudent();
         }
       });
-
-      // Feed house filter dropdown
-      document.getElementById("feed-house-filter-select").addEventListener("change", (e) => {
-        state.feedHouseFilter = e.target.value;
-        renderFeed();
-      });
-
-      // House Modal (Add / Edit)
-      const houseModal = document.getElementById("house-modal");
-      document.getElementById("open-add-house-btn").addEventListener("click", () => {
-        if (!requireSignedIn()) return;
-        document.getElementById("house-modal-title").textContent = "Add House";
-        document.getElementById("modal-house-id").value = "";
-        document.getElementById("modal-house-name").value = "";
-        document.getElementById("modal-house-icon").value = "🔥";
-        document.getElementById("modal-house-color").value = "#dc2626";
-        houseModal.classList.remove("hidden");
-      });
-      const closeHouseModal = () => houseModal.classList.add("hidden");
-      document.getElementById("close-house-modal-btn").addEventListener("click", closeHouseModal);
-      document.getElementById("cancel-house-modal-btn").addEventListener("click", closeHouseModal);
-
-      document.getElementById("house-modal-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const existingId = document.getElementById("modal-house-id").value || null;
-        const ok = await saveHouse(
-          {
-            name: document.getElementById("modal-house-name").value,
-            icon: document.getElementById("modal-house-icon").value,
-            color: document.getElementById("modal-house-color").value
-          },
-          existingId
-        );
-        if (ok) closeHouseModal();
-      });
-
-      // House cards delegation (Edit / Reset / Delete)
-      document.getElementById("house-settings-grid").addEventListener("click", (e) => {
-        const editBtn = e.target.closest(".edit-house-btn");
-        if (editBtn) {
-          if (!requireSignedIn()) return;
-          const h = getHouseById(editBtn.dataset.editHouse);
-          document.getElementById("house-modal-title").textContent = "Edit House";
-          document.getElementById("modal-house-id").value = h.id;
-          document.getElementById("modal-house-name").value = h.name;
-          document.getElementById("modal-house-icon").value = h.icon || "🏫";
-          document.getElementById("modal-house-color").value = h.color || "#4f46e5";
-          houseModal.classList.remove("hidden");
-          return;
-        }
-        const resetBtn = e.target.closest(".reset-house-btn");
-        if (resetBtn) {
-          if (!requireSignedIn()) return;
-          const h = getHouseById(resetBtn.dataset.resetHouse);
-          openConfirmModal("Reset House Points?", `Set ${h.name}'s total points back to 0?`, () => resetHousePoints(h.id, h.name));
-          return;
-        }
-        const delBtn = e.target.closest(".delete-house-btn");
-        if (delBtn) {
-          if (!requireSignedIn()) return;
-          const h = getHouseById(delBtn.dataset.deleteHouse);
-          openConfirmModal("Delete House?", `Permanently delete ${h.name}?`, () => deleteHouse(h.id, h.name));
-        }
-      });
-
-      // Roster search & filter
+// ... existing code ... -->
+      // Roster search & filters
       document.getElementById("roster-search-input").addEventListener("input", (e) => {
         state.rosterSearch = e.target.value;
+        renderStudentRoster();
+        lucide.createIcons();
+      });
+      document.getElementById("roster-section-filter").addEventListener("change", (e) => {
+        state.rosterSectionFilter = e.target.value;
         renderStudentRoster();
         lucide.createIcons();
       });
@@ -1682,7 +1142,9 @@
         document.getElementById("student-modal-title").textContent = "Add Student";
         document.getElementById("modal-edit-original-id").value = "";
         document.getElementById("modal-student-id").value = "";
-        document.getElementById("modal-student-name").value = "";
+        document.getElementById("modal-student-last-name").value = "";
+        document.getElementById("modal-student-first-name").value = "";
+        document.getElementById("modal-student-section").value = "";
         studentModal.classList.remove("hidden");
       });
       const closeStudentModal = () => studentModal.classList.add("hidden");
@@ -1692,15 +1154,17 @@
       document.getElementById("student-modal-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const originalId = document.getElementById("modal-edit-original-id").value || null;
-        const id = document.getElementById("modal-student-id").value.trim();
-        const name = document.getElementById("modal-student-name").value.trim();
+        const studentId = document.getElementById("modal-student-id").value.trim();
+        const lastName = document.getElementById("modal-student-last-name").value.trim();
+        const firstName = document.getElementById("modal-student-first-name").value.trim();
+        const section = document.getElementById("modal-student-section").value.trim();
         const houseId = document.getElementById("modal-student-house").value;
-        if (!id || !name || !houseId) return;
+        if (!studentId || !lastName || !firstName || !section || !houseId) return;
 
-        const saved = await saveStudent({ id, name, houseId }, originalId);
+        const saved = await saveStudent({ studentId, lastName, firstName, section, houseId }, originalId);
         if (saved) {
           closeStudentModal();
-          showToast(originalId ? "Student Updated" : "Student Added", `${name} (ID: ${id}) saved.`);
+          showToast(originalId ? "Student Updated" : "Student Added", `${firstName} ${lastName} (ID: ${studentId}, Sec: ${section}) saved.`);
         }
       });
 
@@ -1709,12 +1173,14 @@
         const editBtn = e.target.closest(".edit-student-btn");
         if (editBtn) {
           if (!requireSignedIn()) return;
-          const s = state.students.find(st => st.id === editBtn.dataset.editStudent);
+          const s = state.students.find(st => st.studentId === editBtn.dataset.editStudent);
           if (!s) return;
           document.getElementById("student-modal-title").textContent = "Edit Student";
-          document.getElementById("modal-edit-original-id").value = s.id;
-          document.getElementById("modal-student-id").value = s.id;
-          document.getElementById("modal-student-name").value = s.name;
+          document.getElementById("modal-edit-original-id").value = s.studentId;
+          document.getElementById("modal-student-id").value = s.studentId;
+          document.getElementById("modal-student-last-name").value = s.lastName;
+          document.getElementById("modal-student-first-name").value = s.firstName;
+          document.getElementById("modal-student-section").value = s.section;
           document.getElementById("modal-student-house").value = s.houseId;
           studentModal.classList.remove("hidden");
           return;
@@ -1722,22 +1188,30 @@
         const delBtn = e.target.closest(".delete-student-btn");
         if (delBtn) {
           if (!requireSignedIn()) return;
-          const s = state.students.find(st => st.id === delBtn.dataset.deleteStudent);
+          const s = state.students.find(st => st.studentId === delBtn.dataset.deleteStudent);
           if (!s) return;
-          openConfirmModal("Remove Student?", `Remove ${s.name} (ID: ${s.id}) from the roster?`, () => deleteStudent(s.id));
+          openConfirmModal("Remove Student?", `Remove ${getStudentFullName(s)} (ID: ${s.studentId}) from the roster?`, () => deleteStudent(s.studentId));
         }
       });
-
-      // Generic Confirm Modal
-      document.getElementById("confirm-cancel-btn").addEventListener("click", () => {
-        state.confirmCallback = null;
-        document.getElementById("confirm-modal").classList.add("hidden");
-      });
-      document.getElementById("confirm-ok-btn").addEventListener("click", async () => {
-        const cb = state.confirmCallback;
-        state.confirmCallback = null;
-        document.getElementById("confirm-modal").classList.add("hidden");
-        if (cb) await cb();
+// ... existing code ... -->
+      // Download CSV Template
+      document.getElementById("download-csv-template-btn").addEventListener("click", () => {
+        const defaultHouse1 = state.houses[0]?.name || "Crimson Phoenix";
+        const defaultHouse2 = state.houses[1]?.name || "Sapphire Wolves";
+        const csvContent = [
+          "StudentID,LastName,FirstName,Section,House",
+          `1001,Lin,Maya,6A,${defaultHouse1}`,
+          `1002,Grant,Lucas,6B,${defaultHouse2}`
+        ].join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "coatl_students_template.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
       });
 
       // CSV File Upload & Batch Import
@@ -1767,15 +1241,22 @@
         const parsed = [];
         for (const line of lines) {
           const parts = line.split(",").map(p => p.trim());
-          if (parts.length < 2) continue;
-          const [id, name, houseQuery] = parts;
-          if (!id || !name || id.toLowerCase() === "studentid") continue;
+          if (parts.length < 4) continue;
+          const [studentId, lastName, firstName, section, houseQuery] = parts;
+          if (!studentId || !lastName || !firstName) continue;
+          if (studentId.toLowerCase() === "studentid" || studentId.toLowerCase() === "student id") continue;
           const matchedHouse = state.houses.find(h => h.name.toLowerCase() === (houseQuery || "").toLowerCase()) || state.houses[0];
-          parsed.push({ id, name, houseId: matchedHouse.id });
+          parsed.push({
+            studentId,
+            lastName,
+            firstName,
+            section: section || "",
+            houseId: matchedHouse.id
+          });
         }
 
         if (parsed.length === 0) {
-          showToast("No Valid Rows", "Check format: StudentID, StudentName, HouseName", "error");
+          showToast("No Valid Rows", "Check format: StudentID, LastName, FirstName, Section, House", "error");
           return;
         }
 
@@ -1784,7 +1265,7 @@
           for (let i = 0; i < parsed.length; i += 450) {
             const batch = writeBatch(db);
             parsed.slice(i, i + 450).forEach(st => {
-              batch.set(doc(db, "students", st.id), st);
+              batch.set(doc(db, "students", st.studentId), st);
             });
             await batch.commit();
           }
@@ -1795,14 +1276,4 @@
         }
       });
     }
-
-    // ==================== BOOTSTRAP ====================
-    window.addEventListener("DOMContentLoaded", () => {
-      setupEventListeners();
-      renderReasonChips();
-      lucide.createIcons();
-      initFirestoreListeners();
-    });
-  </script>
-</body>
-</html>
+// ... existing code ... -->
