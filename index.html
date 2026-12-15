@@ -3834,6 +3834,207 @@
       ctx.restore(); // End Coatl
     }
 
+    function spawnCoatlMagicParticle(x, y, intense = false, isVortex = false) {
+      if (wheelState.particles.length > 180) return;
+      const palette = intense
+        ? ["#38bdf8", "#f97316", "#F5B700", "#ef4444", "#ffffff"]
+        : isVortex
+          ? ["#38bdf8", "#00A8C6", "#7dd3fc", "#F5B700"]
+          : ["#00A8C6", "#38bdf8", "#F5B700"];
+      const ang = Math.random() * Math.PI * 2;
+      const spd = intense ? 50 + Math.random() * 140 : 18 + Math.random() * 65;
+      wheelState.particles.push({
+        x: x + (Math.random() - 0.5) * (intense ? 26 : 14),
+        y: y + (Math.random() - 0.5) * (intense ? 26 : 14),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: intense ? 2.4 + Math.random() * 3.4 : 1.6 + Math.random() * 2.4,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        life: 1,
+        decay: intense ? 1.4 + Math.random() * 0.7 : 1.1 + Math.random() * 0.6,
+        isFeather: Math.random() < 0.22
+      });
+    }
+
+    function drawHouseWheel(ctx, cx, cy, radius, angle, glow = 0) {
+      const houses = getWheelHouses();
+      const n = houses.length;
+      if (n === 0) return;
+      const sliceAngle = (Math.PI * 2) / n;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Outer energy aura when Coatl charges behind the wheel
+      if (glow > 0.02) {
+        const aura = ctx.createRadialGradient(0, 0, radius * 0.6, 0, 0, radius * (1.28 + glow * 0.25));
+        aura.addColorStop(0, `rgba(56, 189, 248, ${0.45 * glow})`);
+        aura.addColorStop(0.6, `rgba(249, 115, 22, ${0.28 * glow})`);
+        aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * (1.28 + glow * 0.25), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Outer rim shadow & navy/gold frame
+      ctx.save();
+      ctx.shadowColor = glow > 0.05 ? "#38bdf8" : "rgba(0, 0, 0, 0.55)";
+      ctx.shadowBlur = glow > 0.05 ? 24 + glow * 18 : 22;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 9, 0, Math.PI * 2);
+      ctx.fillStyle = "#12234B";
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = glow > 0.1 ? "#38bdf8" : "#F5B700";
+      ctx.stroke();
+      ctx.restore();
+
+      // Draw rotated house slices
+      ctx.save();
+      ctx.rotate(angle);
+
+      for (let i = 0; i < n; i++) {
+        const house = houses[i];
+        const start = i * sliceAngle;
+        const end = start + sliceAngle;
+        const mid = start + sliceAngle / 2;
+
+        // Slice fill
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = house.color || "#2563eb";
+        ctx.fill();
+
+        // Subtle gloss gradient over slice
+        const grad = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius);
+        grad.addColorStop(0, "rgba(255, 255, 255, 0.18)");
+        grad.addColorStop(0.65, "rgba(255, 255, 255, 0.03)");
+        grad.addColorStop(1, "rgba(0, 0, 0, 0.22)");
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Crisp slice divider
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // House logo (or emoji) + name inside slice
+        ctx.save();
+        ctx.rotate(mid);
+
+        const img = wheelState.houseImages.get(house.id);
+        const logoDist = radius * 0.68;
+        const logoSize = Math.max(22, Math.min(36, radius * 0.24));
+
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.save();
+          ctx.translate(logoDist, 0);
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.arc(0, 0, logoSize * 0.56, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+          ctx.fill();
+          ctx.drawImage(img, -logoSize / 2, -logoSize / 2, logoSize, logoSize);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.translate(logoDist, 0);
+          ctx.rotate(Math.PI / 2);
+          ctx.font = `${Math.round(logoSize * 0.72)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(house.icon || "🏫", 0, 0);
+          ctx.restore();
+        }
+
+        // House name label
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 ${Math.max(9, Math.round(radius * 0.082))}px Inter, sans-serif`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+        ctx.shadowBlur = 4;
+        ctx.fillText(house.name || "", radius * 0.48, 0);
+        ctx.restore();
+
+        // Golden rim peg at each slice boundary
+        const pegX = Math.cos(start) * (radius + 4);
+        const pegY = Math.sin(start) * (radius + 4);
+        ctx.beginPath();
+        ctx.arc(pegX, pegY, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#F5B700";
+        ctx.fill();
+        ctx.strokeStyle = "#12234B";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      ctx.restore(); // End rotated slices
+
+      // Glowing energy cracks radiating from the center right before the Coatl bursts through
+      if (glow > 0.05) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(224, 242, 254, ${Math.min(1, glow * 1.15)})`;
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 1.8 + glow * 2.5;
+        for (let i = 0; i < 8; i++) {
+          const baseAng = (i / 8) * Math.PI * 2 + 0.25;
+          const crackLen = radius * (0.35 + glow * 0.65);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          const midLen = crackLen * 0.5;
+          ctx.lineTo(
+            Math.cos(baseAng + 0.09) * midLen,
+            Math.sin(baseAng + 0.09) * midLen
+          );
+          ctx.lineTo(
+            Math.cos(baseAng - 0.05) * crackLen,
+            Math.sin(baseAng - 0.05) * crackLen
+          );
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Center Hub Medallion
+      const hubR = Math.max(18, radius * 0.17);
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+      ctx.fillStyle = "#12234B";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#C42126";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR * 0.65, 0, Math.PI * 2);
+      ctx.fillStyle = glow > 0.1 ? "#38bdf8" : "#F5B700";
+      ctx.fill();
+
+      ctx.restore(); // End wheel translation
+
+      // Top Pointer Triangle
+      ctx.save();
+      ctx.translate(cx, cy - radius - 10);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, 22);
+      ctx.lineTo(-13, -4);
+      ctx.lineTo(13, -4);
+      ctx.closePath();
+      ctx.fillStyle = "#F5B700";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function updateAndDrawEffects(ctx, dt) {
       // Shockwaves
       for (let i = wheelState.shockwaves.length - 1; i >= 0; i--) {
