@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Coatl House Points — Tracker &amp; Barcode Scanner</title>
+  <title>Edwin J. Kiest Coatls — House Points Tracker &amp; Barcode Scanner</title>
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23C42126'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%2312234B' stroke='%23ffffff' stroke-width='3'/%3E%3Cpath d='M20 38c4-12 18-16 24-10-4 2-6 5-6 9 4 0 7-1 10-3-2 9-12 14-21 12-4-1-6-4-7-8z' fill='%2300A8C6'/%3E%3C/svg%3E" />
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Inter Font -->
@@ -16,6 +18,11 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
+    :root {
+      --coatl-navy: #12234B;
+      --coatl-red: #C42126;
+      --coatl-teal: #00A8C6;
+    }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #f8fafc;
@@ -59,30 +66,30 @@
       background: #94a3b8;
     }
     body.display-mode {
-      background: radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 48%, #020617 100%);
+      background: radial-gradient(circle at top left, #1c356d 0%, #12234B 48%, #081024 100%);
       color: #f8fafc;
       overflow-x: hidden;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#00A8C6]/20 selection:text-[#12234B]">
 
-  <!-- ==================== TOP NAVIGATION HEADER ==================== -->
-  <header id="main-header" class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+  <!-- ==================== TOP NAVIGATION HEADER (DEEP NAVY + CRIMSON ACCENT) ==================== -->
+  <header id="main-header" class="sticky top-0 z-30 bg-[#12234B] text-white border-b-4 border-[#C42126] shadow-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
-      <!-- Brand & Sync Status -->
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200 shrink-0">
-          <i data-lucide="shield-check" class="w-5 h-5"></i>
-        </div>
+      <!-- Campus Crest & Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="header-campus-logo" class="w-11 h-11 rounded-full bg-white p-0.5 ring-2 ring-[#C42126] shadow-md flex items-center justify-center overflow-hidden shrink-0"></div>
         <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 leading-tight truncate">Coatl House Points</h1>
+          <h1 class="text-sm sm:text-base font-black tracking-tight text-white leading-tight truncate">Edwin J. Kiest Coatls</h1>
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+            <span class="text-[11px] font-bold text-[#00A8C6] tracking-wide">House Points System</span>
+            <span class="text-white/30 hidden sm:inline">•</span>
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-300">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
               <span id="sync-status">Connecting...</span>
             </span>
-            <span id="auth-status-badge" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600">
+            <span id="auth-status-badge" class="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15">
               View-Only
             </span>
           </div>
@@ -90,20 +97,20 @@
       </div>
 
       <!-- Desktop 4-Tab Navigation -->
-      <nav class="hidden lg:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
-        <button data-tab="scan" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all bg-white text-indigo-600 shadow-sm">
+      <nav class="hidden lg:flex items-center bg-white/10 p-1 rounded-xl border border-white/15">
+        <button data-tab="scan" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-bold flex items-center gap-1.5 transition-all bg-[#C42126] text-white shadow-sm">
           <i data-lucide="scan-barcode" class="w-4 h-4"></i>
           Scan &amp; Award
         </button>
-        <button data-tab="leaderboard" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
+        <button data-tab="leaderboard" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-200 hover:text-white hover:bg-white/10">
           <i data-lucide="trophy" class="w-4 h-4"></i>
           Leaderboard
         </button>
-        <button data-tab="students" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
+        <button data-tab="students" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-200 hover:text-white hover:bg-white/10">
           <i data-lucide="users" class="w-4 h-4"></i>
           Students
         </button>
-        <button data-tab="houses" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
+        <button data-tab="houses" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-200 hover:text-white hover:bg-white/10">
           <i data-lucide="shield" class="w-4 h-4"></i>
           Houses
         </button>
@@ -111,13 +118,13 @@
 
       <!-- TV Mode & Google Auth Controls -->
       <div class="flex items-center gap-2 shrink-0">
-        <button id="header-display-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-all active:scale-95" title="Launch TV Display Mode">
+        <button id="header-display-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#00A8C6] hover:bg-[#0091ac] text-white text-xs font-bold shadow-sm transition-all active:scale-95" title="Launch TV Display Mode">
           <i data-lucide="tv" class="w-4 h-4"></i>
           <span class="hidden md:inline">TV Mode</span>
         </button>
 
         <!-- Sign In Button -->
-        <button id="google-signin-btn" type="button" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold shadow-sm transition-all active:scale-95">
+        <button id="google-signin-btn" type="button" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-[#12234B] text-xs font-extrabold shadow-sm transition-all active:scale-95">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
             <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -128,12 +135,12 @@
         </button>
 
         <!-- Signed-In User Pill -->
-        <div id="user-profile-pill" class="hidden items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-xl bg-indigo-50 border border-indigo-200">
+        <div id="user-profile-pill" class="hidden items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-xl bg-white/10 border border-white/20">
           <div class="hidden sm:block text-right leading-tight max-w-[140px]">
-            <p id="header-user-name" class="text-xs font-bold text-indigo-950 truncate">Teacher</p>
-            <p id="header-user-email" class="text-[10px] text-indigo-600 truncate">email@school.org</p>
+            <p id="header-user-name" class="text-xs font-bold text-white truncate">Teacher</p>
+            <p id="header-user-email" class="text-[10px] text-[#00A8C6] truncate">email@school.org</p>
           </div>
-          <button id="google-signout-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 text-xs font-bold transition-colors" title="Sign Out">
+          <button id="google-signout-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-[#C42126] text-white text-xs font-bold transition-colors" title="Sign Out">
             Sign Out
           </button>
         </div>
@@ -165,9 +172,9 @@
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-amber-900">
       <div class="flex items-center gap-2">
         <i data-lucide="lock" class="w-4 h-4 text-amber-600 shrink-0"></i>
-        <span><strong>View-Only Mode:</strong> Anyone can view the live leaderboard and TV display. Staff must <strong>Sign in with Google</strong> to award points, manage students, or upload house logos.</span>
+        <span><strong>View-Only Mode:</strong> Anyone can view the live leaderboard and TV display. Staff must <strong>Sign in with Google</strong> to award points, manage students, or upload logos.</span>
       </div>
-      <button id="banner-signin-btn" type="button" class="shrink-0 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition-colors">
+      <button id="banner-signin-btn" type="button" class="shrink-0 px-3 py-1 rounded-lg bg-[#C42126] hover:bg-[#a61b20] text-white font-bold transition-colors">
         Sign in with Google
       </button>
     </div>
@@ -180,28 +187,28 @@
     <section id="view-scan" class="tab-view space-y-6 fade-in">
 
       <!-- Empty Houses Prompt (Only if signed in & 0 houses exist) -->
-      <div id="seed-rca-banner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div id="seed-rca-banner" class="hidden bg-[#12234B]/5 border border-[#12234B]/20 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-[#12234B] text-white flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-5 h-5 text-[#00A8C6]"></i>
           </div>
           <div>
-            <h3 class="text-sm font-extrabold text-indigo-950">Set Up Your 8 Ron Clark Academy Houses</h3>
-            <p class="text-xs text-indigo-700">Initialize Altruismo, Amistad, Isibindi, Rêveur, Sollevare, Nukumori, Onraka, and Protos in one click.</p>
+            <h3 class="text-sm font-extrabold text-[#12234B]">Set Up Your 8 Ron Clark Academy Houses</h3>
+            <p class="text-xs text-slate-600">Initialize Altruismo, Amistad, Isibindi, Rêveur, Sollevare, Nukumori, Onraka, and Protos in one click.</p>
           </div>
         </div>
-        <button id="seed-rca-btn-scan" type="button" class="seed-rca-trigger shrink-0 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-all active:scale-95">
+        <button id="seed-rca-btn-scan" type="button" class="seed-rca-trigger shrink-0 px-4 py-2.5 rounded-xl bg-[#C42126] hover:bg-[#a61b20] text-white text-xs font-bold shadow-sm transition-all active:scale-95">
           Initialize 8 Ron Clark Houses
         </button>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- LEFT COLUMN: USB/Manual Input & Camera Scanner -->
+        <!-- LEFT COLUMN: USB/Manual Input, Name Search, & Camera Scanner -->
         <div class="lg:col-span-5 space-y-5">
           <!-- USB / Manual Entry Card -->
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
             <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <div class="w-9 h-9 rounded-xl bg-[#12234B]/10 text-[#12234B] flex items-center justify-center">
                 <i data-lucide="keyboard" class="w-4 h-4"></i>
               </div>
               <div>
@@ -218,10 +225,10 @@
                   type="text"
                   autocomplete="off"
                   placeholder="Scan or enter ID (e.g. 1001)"
-                  class="w-full pl-9 pr-3 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold text-slate-900 transition-all"
+                  class="w-full pl-9 pr-3 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold text-slate-900 transition-all"
                 />
               </div>
-              <button type="submit" class="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition-all active:scale-95 flex items-center gap-1.5">
+              <button type="submit" class="px-4 py-3 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white font-semibold text-sm shadow-sm transition-all active:scale-95 flex items-center gap-1.5">
                 <i data-lucide="search" class="w-4 h-4"></i>
                 <span>Find</span>
               </button>
@@ -231,7 +238,7 @@
             <div class="pt-2 border-t border-slate-100">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Quick Test Lookups</p>
               <div class="flex flex-wrap gap-2">
-                <button type="button" id="demo-random-btn" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-all flex items-center gap-1.5">
+                <button type="button" id="demo-random-btn" class="px-3 py-1.5 rounded-lg bg-[#00A8C6]/10 hover:bg-[#00A8C6]/20 text-[#007a91] text-xs font-semibold transition-all flex items-center gap-1.5">
                   <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
                   Random Student
                 </button>
@@ -240,6 +247,49 @@
                   New / Unknown ID
                 </button>
               </div>
+            </div>
+          </div>
+
+          <!-- Search Student by Name (Live Autocomplete Dropdown) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-[#00A8C6]/15 text-[#007a91] flex items-center justify-center">
+                <i data-lucide="user-search" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Search Student by Name</h2>
+                <p class="text-xs text-slate-500">Type first name, last name, ID, or section</p>
+              </div>
+            </div>
+
+            <div id="name-search-wrapper" class="relative">
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="student-name-search-input"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Start typing a student's name..."
+                  class="w-full pl-9 pr-9 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold text-slate-900 transition-all"
+                />
+                <button
+                  type="button"
+                  id="clear-name-search-btn"
+                  class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                  title="Clear search"
+                  aria-label="Clear search"
+                >
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- Floating Autocomplete Results Dropdown -->
+              <div
+                id="student-name-dropdown"
+                class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-80 overflow-y-auto custom-scroll divide-y divide-slate-100"
+                role="listbox"
+                aria-label="Matching students"
+              ></div>
             </div>
           </div>
 
@@ -260,7 +310,7 @@
                   <i data-lucide="play" class="w-3.5 h-3.5"></i>
                   Start Camera
                 </button>
-                <button id="stop-camera-btn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition-all active:scale-95 flex items-center gap-1.5">
+                <button id="stop-camera-btn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-[#C42126] hover:bg-[#a61b20] text-white text-xs font-semibold shadow-sm transition-all active:scale-95 flex items-center gap-1.5">
                   <i data-lucide="square" class="w-3.5 h-3.5"></i>
                   Stop
                 </button>
@@ -268,14 +318,14 @@
             </div>
 
             <!-- Camera Viewport -->
-            <div class="relative rounded-2xl bg-slate-900 min-h-[220px] flex flex-col items-center justify-center overflow-hidden border border-slate-200">
+            <div class="relative rounded-2xl bg-[#12234B] min-h-[220px] flex flex-col items-center justify-center overflow-hidden border border-slate-200">
               <div id="barcode-reader" class="w-full"></div>
               <div id="camera-placeholder" class="p-6 text-center space-y-2">
-                <div class="w-12 h-12 rounded-2xl bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+                <div class="w-12 h-12 rounded-2xl bg-white/10 text-[#00A8C6] flex items-center justify-center mx-auto">
                   <i data-lucide="scan-line" class="w-6 h-6"></i>
                 </div>
-                <p class="text-sm font-semibold text-slate-200">Camera is off</p>
-                <p class="text-xs text-slate-400 max-w-xs mx-auto">Tap "Start Camera" to scan a student's ID badge barcode directly with your phone or tablet.</p>
+                <p class="text-sm font-semibold text-white">Camera is off</p>
+                <p class="text-xs text-slate-300 max-w-xs mx-auto">Tap "Start Camera" to scan a student's ID badge barcode directly with your phone or tablet.</p>
               </div>
             </div>
 
@@ -291,12 +341,12 @@
         <div class="lg:col-span-7 space-y-5">
           <!-- Empty State -->
           <div id="scan-empty-state" class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center flex flex-col items-center justify-center min-h-[420px]">
-            <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mb-4">
+            <div class="w-16 h-16 rounded-2xl bg-[#12234B]/5 text-[#12234B] flex items-center justify-center mb-4">
               <i data-lucide="id-card" class="w-8 h-8"></i>
             </div>
             <h3 class="text-lg font-bold text-slate-900">Ready to Award House Points</h3>
             <p class="text-sm text-slate-500 max-w-sm mt-1.5">
-              Scan a student's ID barcode with your camera or USB scanner, or type an ID on the left to look them up.
+              Scan a student's ID barcode with your camera or USB scanner, or search by name on the left to look them up.
             </p>
           </div>
 
@@ -325,24 +375,24 @@
                 </div>
                 <div>
                   <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Section</label>
-                  <input id="qr-student-section" type="text" required placeholder="e.g. 6A or Homeroom 102" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium" />
+                  <input id="qr-student-section" type="text" required placeholder="e.g. 6A or Homeroom 102" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-medium" />
                 </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">First Name</label>
-                  <input id="qr-student-first-name" type="text" required placeholder="e.g. Jordan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium" />
+                  <input id="qr-student-first-name" type="text" required placeholder="e.g. Jordan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-medium" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Last Name</label>
-                  <input id="qr-student-last-name" type="text" required placeholder="e.g. Rivera" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium" />
+                  <input id="qr-student-last-name" type="text" required placeholder="e.g. Rivera" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-medium" />
                 </div>
               </div>
 
               <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Assign to House</label>
-                <select id="qr-student-house" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold bg-white"></select>
+                <select id="qr-student-house" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold bg-white"></select>
               </div>
 
               <div class="flex justify-end pt-2">
@@ -387,14 +437,14 @@
               <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Points to Award</label>
                 <div class="grid grid-cols-4 gap-2.5 mb-3">
-                  <button type="button" data-points="1" class="point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-indigo-500 hover:bg-indigo-50 transition-all">+1</button>
-                  <button type="button" data-points="5" class="point-preset-btn py-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 font-extrabold text-base text-indigo-700 transition-all">+5</button>
-                  <button type="button" data-points="10" class="point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-indigo-500 hover:bg-indigo-50 transition-all">+10</button>
-                  <button type="button" data-points="25" class="point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-indigo-500 hover:bg-indigo-50 transition-all">+25</button>
+                  <button type="button" data-points="1" class="point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-[#C42126] hover:bg-rose-50 transition-all">+1</button>
+                  <button type="button" data-points="5" class="point-preset-btn py-3 rounded-xl border-2 border-[#C42126] bg-rose-50 font-extrabold text-base text-[#C42126] transition-all">+5</button>
+                  <button type="button" data-points="10" class="point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-[#C42126] hover:bg-rose-50 transition-all">+10</button>
+                  <button type="button" data-points="25" class="point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-[#C42126] hover:bg-rose-50 transition-all">+25</button>
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-semibold text-slate-500">Or custom:</span>
-                  <input id="custom-points-input" type="number" min="1" max="500" value="5" class="w-24 px-3 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-bold text-slate-900" />
+                  <input id="custom-points-input" type="number" min="1" max="500" value="5" class="w-24 px-3 py-1.5 rounded-lg border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-bold text-slate-900" />
                   <span class="text-xs text-slate-400">points</span>
                 </div>
               </div>
@@ -403,19 +453,22 @@
               <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Reason / Category</label>
                 <div id="reason-chips" class="flex flex-wrap gap-2"></div>
-                <div id="custom-reason-wrap" class="hidden mt-2.5">
-                  <input id="custom-reason-input" type="text" placeholder="Enter custom reason..." class="w-full px-3.5 py-2 rounded-xl border border-indigo-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" />
-                </div>
+              </div>
+
+              <!-- Optional Note -->
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Optional Note</label>
+                <input id="award-note-input" type="text" placeholder="e.g. Helped a classmate organize their binder" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm" />
               </div>
 
               <!-- Teacher Name -->
               <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Awarded By (Teacher)</label>
-                <input id="teacher-name-input" type="text" required placeholder="Sign in to auto-fill" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+                <input id="teacher-name-input" type="text" required placeholder="Sign in to auto-fill or type your name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
               </div>
 
               <!-- Submit Button -->
-              <button type="submit" id="submit-award-btn" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-extrabold text-base shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+              <button type="submit" id="submit-award-btn" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#C42126] to-[#a61b20] hover:from-[#a61b20] hover:to-[#8b1519] text-white font-extrabold text-base shadow-lg shadow-rose-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
                 <i data-lucide="sparkles" class="w-5 h-5"></i>
                 <span id="submit-award-label">Award +5 Points</span>
               </button>
@@ -430,26 +483,24 @@
       <!-- Standard Header -->
       <div id="leaderboard-controls" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">House Standings &amp; Live Feed</h2>
-          <p class="text-sm text-slate-500">Real-time 8-house standings and latest student shout-outs.</p>
+          <h2 class="text-2xl font-extrabold tracking-tight text-[#12234B]">House Standings &amp; Live Feed</h2>
+          <p class="text-sm text-slate-500">Real-time 8-house standings and latest Edwin J. Kiest Coatls shout-outs.</p>
         </div>
-        <button id="enter-display-mode-btn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm transition-all active:scale-95">
-          <i data-lucide="monitor-play" class="w-4 h-4"></i>
+        <button id="enter-display-mode-btn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm transition-all active:scale-95">
+          <i data-lucide="monitor-play" class="w-4 h-4 text-[#00A8C6]"></i>
           TV Display Mode
         </button>
       </div>
 
       <!-- TV Display Mode Header -->
-      <div id="display-mode-header" class="hidden items-center justify-between pb-4 border-b border-white/15">
-        <div class="flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center text-white shadow-lg">
-            <i data-lucide="trophy" class="w-6 h-6"></i>
-          </div>
+      <div id="display-mode-header" class="hidden items-center justify-between pb-4 border-b-2 border-[#C42126]">
+        <div class="flex items-center gap-4">
+          <div id="tv-campus-logo" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white p-1 ring-4 ring-[#C42126] shadow-2xl flex items-center justify-center overflow-hidden shrink-0"></div>
           <div>
-            <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">COATL HOUSE CUP</h1>
-            <p class="text-sm text-slate-300 font-semibold flex items-center gap-2">
+            <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">EDWIN J. KIEST COATLS</h1>
+            <p class="text-sm sm:text-base text-[#00A8C6] font-bold flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              Live Campus Standings
+              Live House Cup Standings
             </p>
           </div>
         </div>
@@ -471,10 +522,10 @@
           <div id="feed-header" class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-base font-extrabold flex items-center gap-2">
-                <i data-lucide="activity" class="w-4 h-4 text-indigo-500"></i>
+                <i data-lucide="activity" class="w-4 h-4 text-[#00A8C6]"></i>
                 Recent Shout-Outs
               </h3>
-              <select id="feed-house-filter-select" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500">
+              <select id="feed-house-filter-select" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:border-[#00A8C6]">
                 <option value="all">All Houses</option>
               </select>
             </div>
@@ -489,10 +540,10 @@
     <section id="view-students" class="tab-view hidden space-y-6 fade-in">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">Student Roster</h2>
+          <h2 class="text-2xl font-extrabold tracking-tight text-[#12234B]">Student Roster</h2>
           <p class="text-sm text-slate-500">Manage student IDs, sections, and house assignments or bulk-import via CSV.</p>
         </div>
-        <button id="open-add-student-btn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-all active:scale-95">
+        <button id="open-add-student-btn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C42126] hover:bg-[#a61b20] text-white text-xs font-bold shadow-sm transition-all active:scale-95">
           <i data-lucide="user-plus" class="w-4 h-4"></i>
           Add Student
         </button>
@@ -504,12 +555,12 @@
           <div class="p-4 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input id="roster-search-input" type="text" placeholder="Search by ID, last name, first name, or section..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" />
+              <input id="roster-search-input" type="text" placeholder="Search by ID, last name, first name, or section..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm" />
             </div>
-            <select id="roster-section-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500">
+            <select id="roster-section-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-[#00A8C6]">
               <option value="all">All Sections</option>
             </select>
-            <select id="roster-house-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500">
+            <select id="roster-house-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 outline-none focus:border-[#00A8C6]">
               <option value="all">All Houses</option>
             </select>
           </div>
@@ -538,7 +589,7 @@
         <!-- Bulk CSV Importer -->
         <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
           <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center">
+            <div class="w-9 h-9 rounded-xl bg-[#00A8C6]/15 text-[#007a91] flex items-center justify-center">
               <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
             </div>
             <div>
@@ -549,7 +600,7 @@
 
           <p class="text-xs text-slate-600 leading-relaxed">
             Upload a CSV or paste one student per line:<br />
-            <code class="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700 font-semibold">StudentID, LastName, FirstName, Section, House</code><br />
+            <code class="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-100 text-[#12234B] font-semibold">StudentID, LastName, FirstName, Section, House</code><br />
             <span class="text-[11px] text-slate-400">Matches house names automatically (e.g., Reveur or Rêveur).</span>
           </p>
 
@@ -560,15 +611,15 @@
                 Upload .CSV File
                 <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" />
               </label>
-              <button id="download-csv-template-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-colors">
+              <button id="download-csv-template-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00A8C6]/10 hover:bg-[#00A8C6]/20 text-[#007a91] text-xs font-semibold transition-colors">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 Download CSV Template
               </button>
             </div>
-            <textarea id="csv-textarea" rows="6" placeholder="StudentID, LastName, FirstName, Section, House&#10;1001, Lin, Maya, 6A, Altruismo&#10;1002, Grant, Lucas, 6B, Reveur&#10;1003, Patel, Ava, 7A, Isibindi" class="w-full p-3 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-xs font-mono"></textarea>
+            <textarea id="csv-textarea" rows="6" placeholder="StudentID, LastName, FirstName, Section, House&#10;1001, Lin, Maya, 6A, Altruismo&#10;1002, Grant, Lucas, 6B, Reveur&#10;1003, Patel, Ava, 7A, Isibindi" class="w-full p-3 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-xs font-mono"></textarea>
           </div>
 
-          <button id="import-csv-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2">
+          <button id="import-csv-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2">
             <i data-lucide="import" class="w-4 h-4"></i>
             Import Students
           </button>
@@ -576,19 +627,48 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 4: HOUSES & CUSTOM LOGOS ==================== -->
+    <!-- ==================== TAB 4: HOUSES & CAMPUS BRANDING ==================== -->
     <section id="view-houses" class="tab-view hidden space-y-6 fade-in">
+      <!-- Campus Branding & Logo Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 border-t-4 border-t-[#C42126]">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div id="settings-campus-logo-preview" class="w-20 h-20 rounded-full bg-white p-1 ring-2 ring-[#12234B] shadow-md flex items-center justify-center overflow-hidden shrink-0"></div>
+            <div>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#12234B]/10 text-[#12234B] mb-1">Campus Branding</span>
+              <h3 class="text-lg font-extrabold text-[#12234B]">Edwin J. Kiest Coatls — Campus Logo</h3>
+              <p class="text-xs text-slate-500 max-w-xl mt-0.5">
+                Upload your official campus crest once to sync it across all 90+ staff devices, the top header, TV Display Mode, and browser tab icon. Auto-resized to 256×256px in Firestore.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <label class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-xs font-bold shadow-sm cursor-pointer transition-all active:scale-95">
+              <i data-lucide="image-plus" class="w-4 h-4 text-[#00A8C6]"></i>
+              <span>Upload Campus Logo</span>
+              <input id="campus-logo-upload-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
+            </label>
+            <button id="remove-campus-logo-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              Remove Custom Logo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Houses Header & Actions -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">Houses &amp; Custom Logos</h2>
+          <h2 class="text-2xl font-extrabold tracking-tight text-[#12234B]">Houses &amp; Custom Logos</h2>
           <p class="text-sm text-slate-500">Upload custom house crests (auto-resized &amp; stored in Firestore) or customize house details.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button id="seed-rca-btn-houses" type="button" class="seed-rca-trigger inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-all active:scale-95">
+          <button id="seed-rca-btn-houses" type="button" class="seed-rca-trigger inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C42126] hover:bg-[#a61b20] text-white text-xs font-bold shadow-sm transition-all active:scale-95">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
             Initialize 8 Ron Clark Houses
           </button>
-          <button id="open-add-house-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-all active:scale-95">
+          <button id="open-add-house-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-xs font-bold shadow-sm transition-all active:scale-95">
             <i data-lucide="plus" class="w-4 h-4"></i>
             Add Custom House
           </button>
@@ -601,7 +681,7 @@
 
   <!-- ==================== MOBILE BOTTOM NAVIGATION (4 TABS) ==================== -->
   <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 flex items-center justify-around shadow-lg">
-    <button data-tab="scan" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-indigo-600 font-bold text-[11px]">
+    <button data-tab="scan" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[#C42126] font-bold text-[11px]">
       <i data-lucide="scan-barcode" class="w-5 h-5"></i>
       <span>Scan</span>
     </button>
@@ -623,7 +703,7 @@
   <div id="student-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden pop-in">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h3 id="student-modal-title" class="text-lg font-extrabold text-slate-900">Add Student</h3>
+        <h3 id="student-modal-title" class="text-lg font-extrabold text-[#12234B]">Add Student</h3>
         <button type="button" id="close-student-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -633,30 +713,30 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Student ID (Barcode)</label>
-            <input id="modal-student-id" type="text" required placeholder="e.g. 1010" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+            <input id="modal-student-id" type="text" required placeholder="e.g. 1010" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Section</label>
-            <input id="modal-student-section" type="text" required placeholder="e.g. 6A" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+            <input id="modal-student-section" type="text" required placeholder="e.g. 6A" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Last Name</label>
-            <input id="modal-student-last-name" type="text" required placeholder="e.g. Brooks" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+            <input id="modal-student-last-name" type="text" required placeholder="e.g. Brooks" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">First Name</label>
-            <input id="modal-student-first-name" type="text" required placeholder="e.g. Elena" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+            <input id="modal-student-first-name" type="text" required placeholder="e.g. Elena" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
           </div>
         </div>
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House</label>
-          <select id="modal-student-house" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold bg-white"></select>
+          <select id="modal-student-house" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold bg-white"></select>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancel-student-modal-btn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">Cancel</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">Save Student</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm">Save Student</button>
         </div>
       </form>
     </div>
@@ -666,7 +746,7 @@
   <div id="house-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden pop-in">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h3 id="house-modal-title" class="text-lg font-extrabold text-slate-900">Add House</h3>
+        <h3 id="house-modal-title" class="text-lg font-extrabold text-[#12234B]">Add House</h3>
         <button type="button" id="close-house-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -675,16 +755,16 @@
         <input type="hidden" id="modal-house-id" />
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House Name</label>
-          <input id="modal-house-name" type="text" required placeholder="e.g. Rêveur" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+          <input id="modal-house-name" type="text" required placeholder="e.g. Rêveur" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House Motto / Meaning</label>
-          <input id="modal-house-motto" type="text" placeholder="e.g. House of Dreamers" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-semibold" />
+          <input id="modal-house-motto" type="text" placeholder="e.g. House of Dreamers" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Fallback Emoji</label>
-            <input id="modal-house-icon" type="text" maxlength="4" required value="💙" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 outline-none text-xl text-center" />
+            <input id="modal-house-icon" type="text" maxlength="4" required value="💙" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] outline-none text-xl text-center" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Theme Color</label>
@@ -693,7 +773,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancel-house-modal-btn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">Cancel</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">Save House</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm">Save House</button>
         </div>
       </form>
     </div>
@@ -702,7 +782,7 @@
   <!-- ==================== GENERIC CONFIRMATION MODAL ==================== -->
   <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 pop-in">
-      <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 text-[#C42126] flex items-center justify-center">
         <i data-lucide="alert-triangle" class="w-6 h-6"></i>
       </div>
       <div>
@@ -711,7 +791,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" id="confirm-cancel-btn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">Cancel</button>
-        <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm">Confirm</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-[#C42126] hover:bg-[#a61b20] text-white text-sm font-bold shadow-sm">Confirm</button>
       </div>
     </div>
   </div>
@@ -755,8 +835,7 @@
       projectId: "coatl-house-point-system",
       storageBucket: "coatl-house-point-system.firebasestorage.app",
       messagingSenderId: "340145511933",
-      appId: "1:340145511933:web:5f716c91cec4c302700d94",
-      measurementId: "G-TY3LG7T2BD"
+      appId: "1:340145511933:web:5f716c91cec4c302700d94"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -766,25 +845,36 @@
     googleProvider.setCustomParameters({ prompt: "select_account" });
 
     // ==================== CONSTANTS ====================
+    const LOCAL_CAMPUS_LOGO_PATH = "./Edwin%20J%20Kiest%20Coatls%20Full%20Color.jpg";
+    const FALLBACK_COATL_SVG = `
+      <svg viewBox="0 0 64 64" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Edwin J. Kiest Coatls Crest">
+        <circle cx="32" cy="32" r="30" fill="#C42126"/>
+        <circle cx="32" cy="32" r="22" fill="#12234B" stroke="#FFFFFF" stroke-width="3"/>
+        <path d="M20 38c4-13 18-17 25-10-4 2-6 5-6 9 4 0 7-1 10-3-2 9-12 14-21 12-4-1-7-4-8-8z" fill="#00A8C6"/>
+        <circle cx="37" cy="28" r="2.2" fill="#FFFFFF"/>
+        <circle cx="37.6" cy="28" r="1.1" fill="#12234B"/>
+      </svg>
+    `;
+    const DEFAULT_FAVICON_URL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23C42126'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%2312234B' stroke='%23ffffff' stroke-width='3'/%3E%3Cpath d='M20 38c4-12 18-16 24-10-4 2-6 5-6 9 4 0 7-1 10-3-2 9-12 14-21 12-4-1-6-4-7-8z' fill='%2300A8C6'/%3E%3C/svg%3E";
+
     const REASONS = [
-      { label: "Kindness", icon: "💛" },
       { label: "Leadership", icon: "🌟" },
-      { label: "Hard Work", icon: "📚" },
+      { label: "Kindness", icon: "💛" },
       { label: "Teamwork", icon: "🤝" },
-      { label: "Respect", icon: "🙌" },
-      { label: "Going Above & Beyond", icon: "🚀" },
-      { label: "Custom", icon: "✏️" }
+      { label: "Academic Excellence", icon: "📚" },
+      { label: "Responsibility", icon: "🙌" },
+      { label: "School Spirit", icon: "🔥" }
     ];
 
     const RON_CLARK_HOUSES = [
-      { name: "Altruismo", color: "#1f2937", icon: "🖤", motto: "House of Givers", logoUrl: "", totalPoints: 0 },
-      { name: "Amistad", color: "#dc2626", icon: "❤️", motto: "House of Friendship", logoUrl: "", totalPoints: 0 },
-      { name: "Isibindi", color: "#16a34a", icon: "💚", motto: "House of Courage", logoUrl: "", totalPoints: 0 },
-      { name: "Rêveur", color: "#2563eb", icon: "💙", motto: "House of Dreamers", logoUrl: "", totalPoints: 0 },
-      { name: "Sollevare", color: "#eab308", icon: "💛", motto: "House of Uplifting", logoUrl: "", totalPoints: 0 },
-      { name: "Nukumori", color: "#9333ea", icon: "💜", motto: "House of Kindness", logoUrl: "", totalPoints: 0 },
-      { name: "Onraka", color: "#ea580c", icon: "🧡", motto: "House of Unity", logoUrl: "", totalPoints: 0 },
-      { name: "Protos", color: "#0d9488", icon: "🩵", motto: "House of Success", logoUrl: "", totalPoints: 0 }
+      { name: "Altruismo", color: "#1f2937", icon: "🖤", motto: "House of Givers", logoDataUrl: "", totalPoints: 0 },
+      { name: "Amistad", color: "#dc2626", icon: "❤️", motto: "House of Friendship", logoDataUrl: "", totalPoints: 0 },
+      { name: "Isibindi", color: "#16a34a", icon: "💚", motto: "House of Courage", logoDataUrl: "", totalPoints: 0 },
+      { name: "Rêveur", color: "#2563eb", icon: "💙", motto: "House of Dreamers", logoDataUrl: "", totalPoints: 0 },
+      { name: "Sollevare", color: "#eab308", icon: "💛", motto: "House of Uplifting", logoDataUrl: "", totalPoints: 0 },
+      { name: "Nukumori", color: "#9333ea", icon: "💜", motto: "House of Kindness", logoDataUrl: "", totalPoints: 0 },
+      { name: "Onraka", color: "#ea580c", icon: "🧡", motto: "House of Unity", logoDataUrl: "", totalPoints: 0 },
+      { name: "Protos", color: "#0d9488", icon: "🩵", motto: "House of Success", logoDataUrl: "", totalPoints: 0 }
     ];
 
     // ==================== APPLICATION STATE ====================
@@ -792,24 +882,28 @@
       user: null,
       activeTab: "scan",
       displayMode: false,
+      campusLogoDataUrl: "",
       houses: [],
       students: [],
       pointAwards: [],
       selectedStudent: null,
       selectedPoints: 5,
-      selectedReason: "Kindness",
+      selectedReason: "Leadership",
       feedHouseFilter: "all",
       rosterSearch: "",
       rosterSectionFilter: "all",
       rosterHouseFilter: "all",
+      nameSearchMatches: [],
+      nameSearchActiveIndex: -1,
       confirmCallback: null
     };
 
     let html5QrCode = null;
     let isCameraRunning = false;
+    let lastScanText = "";
     let lastScanTime = 0;
 
-    // ==================== HELPER UTILITIES ====================
+    // ==================== UTILITY HELPERS ====================
     function escapeHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -819,13 +913,12 @@
         .replace(/'/g, "&#39;");
     }
 
-    // Strip accents & lowercase for flexible house matching (e.g., Reveur === Rêveur)
     function normalizeText(str) {
       return String(str ?? "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
-        .trim()
-        .toLowerCase();
+        .toLowerCase()
+        .trim();
     }
 
     function getStudentFullName(student) {
@@ -834,106 +927,70 @@
       return full || student.studentId || "Unknown Student";
     }
 
-    function normalizeStudentDoc(docSnap) {
-      const data = docSnap.data() || {};
-      const studentId = String(data.studentId || docSnap.id).trim();
-      let firstName = (data.firstName || "").trim();
-      let lastName = (data.lastName || "").trim();
-      if (!firstName && !lastName && data.name) {
-        const parts = String(data.name).trim().split(/\s+/);
-        firstName = parts[0] || "";
-        lastName = parts.slice(1).join(" ");
-      }
-      return {
-        studentId,
-        lastName,
-        firstName,
-        section: String(data.section || "").trim(),
-        houseId: data.houseId || ""
-      };
-    }
-
-    function normalizeHouseDoc(docSnap) {
-      const data = docSnap.data() || {};
-      const pts = typeof data.totalPoints === "number"
-        ? data.totalPoints
-        : (typeof data.points === "number" ? data.points : 0);
-      return {
-        id: docSnap.id,
-        name: data.name || "Unnamed House",
-        color: data.color || "#4f46e5",
-        icon: data.icon || "🏫",
-        logoUrl: data.logoUrl || "",
-        motto: data.motto || "",
-        totalPoints: pts
-      };
-    }
-
     function getHouseById(houseId) {
       return state.houses.find(h => h.id === houseId) || {
-        id: houseId || "unknown",
+        id: houseId || "",
         name: "Unassigned",
         color: "#64748b",
         icon: "🏫",
-        logoUrl: "",
         motto: "",
+        logoDataUrl: "",
         totalPoints: 0
       };
     }
 
-    // Render house logo <img> or fallback emoji cleanly at any size
-    function renderHouseLogoMarkup(house, imgClass = "w-8 h-8", emojiClass = "text-xl") {
-      if (house && house.logoUrl) {
-        return `<img src="${escapeHtml(house.logoUrl)}" alt="${escapeHtml(house.name)} logo" class="${imgClass} object-contain select-none" />`;
+    function getHouseLogoSrc(house) {
+      return house?.logoDataUrl || house?.logoUrl || "";
+    }
+
+    function renderHouseLogoMarkup(house, imgClasses = "w-10 h-10", emojiClasses = "text-2xl") {
+      const src = getHouseLogoSrc(house);
+      if (src) {
+        return `<img src="${escapeHtml(src)}" alt="${escapeHtml(house.name)} logo" class="${imgClasses} object-contain rounded-lg select-none" />`;
       }
-      return `<span class="${emojiClass} leading-none select-none">${escapeHtml(house?.icon || "🏫")}</span>`;
+      return `<span class="${emojiClasses} leading-none select-none">${escapeHtml(house?.icon || "🏫")}</span>`;
     }
 
     function formatRelativeTime(ts) {
       if (!ts) return "Just now";
       const date = typeof ts.toDate === "function" ? ts.toDate() : new Date(ts);
       const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-      if (diffSec < 15) return "Just now";
-      if (diffSec < 60) return `${diffSec}s ago`;
-      const diffMin = Math.floor(diffSec / 60);
-      if (diffMin < 60) return `${diffMin}m ago`;
-      const diffHr = Math.floor(diffMin / 60);
-      if (diffHr < 24) return `${diffHr}h ago`;
-      return date.toLocaleDateString();
+      if (diffSec < 60) return "Just now";
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+      return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     }
 
-    // Client-side Canvas Image Resizer & Compressor (max 256x256, preserves transparency, < ~80KB)
-    function resizeLogoImage(file) {
+    // Client-side image resize & compression via HTML5 Canvas (max 256x256px, preserves transparency)
+    function resizeImageToDataUrl(file, maxSize = 256) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("Could not read image file."));
         reader.onload = (ev) => {
           const img = new Image();
-          img.onerror = () => reject(new Error("Invalid or unsupported image file."));
+          img.onerror = () => reject(new Error("Invalid image file."));
           img.onload = () => {
-            const maxDim = 256;
-            let width = img.width || maxDim;
-            let height = img.height || maxDim;
-            if (width > maxDim || height > maxDim) {
-              const ratio = Math.min(maxDim / width, maxDim / height);
-              width = Math.max(1, Math.round(width * ratio));
-              height = Math.max(1, Math.round(height * ratio));
+            let { width, height } = img;
+            if (width > maxSize || height > maxSize) {
+              if (width > height) {
+                height = Math.round((height * maxSize) / width);
+                width = maxSize;
+              } else {
+                width = Math.round((width * maxSize) / height);
+                height = maxSize;
+              }
             }
             const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
+            canvas.width = Math.max(1, width);
+            canvas.height = Math.max(1, height);
             const ctx = canvas.getContext("2d");
-            ctx.clearRect(0, 0, width, height);
-            ctx.drawImage(img, 0, 0, width, height);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-            // Prefer WebP (supports transparency & small size), fall back to PNG
-            let dataUrl = canvas.toDataURL("image/webp", 0.85);
+            // Preserve transparency with WebP or PNG
+            let dataUrl = canvas.toDataURL("image/webp", 0.88);
             if (!dataUrl.startsWith("data:image/webp")) {
               dataUrl = canvas.toDataURL("image/png");
-            }
-            // If still large (> 85KB), compress slightly further
-            if (dataUrl.length > 115000 && dataUrl.startsWith("data:image/webp")) {
-              dataUrl = canvas.toDataURL("image/webp", 0.65);
             }
             resolve(dataUrl);
           };
@@ -943,51 +1000,97 @@
       });
     }
 
+    // ==================== CAMPUS LOGO RENDERING (DUAL-MODE + FAVICON) ====================
+    function updateFavicon(url) {
+      const link = document.getElementById("dynamic-favicon");
+      if (!link) return;
+      link.href = url || DEFAULT_FAVICON_URL;
+    }
+
+    function mountCampusLogoInContainer(containerEl) {
+      if (!containerEl) return;
+      const src = state.campusLogoDataUrl || LOCAL_CAMPUS_LOGO_PATH;
+      containerEl.innerHTML = "";
+
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "Edwin J. Kiest Coatls Logo";
+      img.className = "w-full h-full object-contain rounded-full select-none";
+
+      img.addEventListener("load", () => {
+        if (state.campusLogoDataUrl) {
+          updateFavicon(state.campusLogoDataUrl);
+        } else {
+          updateFavicon(LOCAL_CAMPUS_LOGO_PATH);
+        }
+      });
+
+      img.addEventListener("error", () => {
+        containerEl.innerHTML = FALLBACK_COATL_SVG;
+        if (!state.campusLogoDataUrl) {
+          updateFavicon(DEFAULT_FAVICON_URL);
+        }
+      });
+
+      containerEl.appendChild(img);
+    }
+
+    function renderCampusLogos() {
+      mountCampusLogoInContainer(document.getElementById("header-campus-logo"));
+      mountCampusLogoInContainer(document.getElementById("tv-campus-logo"));
+      mountCampusLogoInContainer(document.getElementById("settings-campus-logo-preview"));
+
+      const removeBtn = document.getElementById("remove-campus-logo-btn");
+      if (removeBtn) {
+        removeBtn.classList.toggle("hidden", !state.campusLogoDataUrl);
+      }
+    }
+
     // ==================== TOASTS & ERROR BANNER ====================
     function showToast(title, message, type = "success") {
       const container = document.getElementById("toast-container");
       const colors = {
         success: "bg-emerald-600 text-white",
-        error: "bg-rose-600 text-white",
-        warning: "bg-amber-600 text-white",
-        info: "bg-slate-900 text-white"
+        error: "bg-[#C42126] text-white",
+        warning: "bg-amber-500 text-white",
+        info: "bg-[#12234B] text-white"
       };
-      const el = document.createElement("div");
-      el.className = `pointer-events-auto rounded-2xl shadow-lg px-4 py-3 text-xs pop-in ${colors[type] || colors.info}`;
-      el.innerHTML = `<p class="font-extrabold">${escapeHtml(title)}</p><p class="opacity-90 mt-0.5">${escapeHtml(message)}</p>`;
-      container.appendChild(el);
+      const toast = document.createElement("div");
+      toast.className = `pointer-events-auto rounded-2xl shadow-lg px-4 py-3 flex items-start gap-3 pop-in ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-extrabold tracking-wide">${escapeHtml(title)}</p>
+          <p class="text-xs opacity-95 mt-0.5">${escapeHtml(message)}</p>
+        </div>
+      `;
+      container.appendChild(toast);
       setTimeout(() => {
-        el.style.opacity = "0";
-        el.style.transition = "opacity 0.25s ease";
-        setTimeout(() => el.remove(), 260);
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(-6px)";
+        toast.style.transition = "all 0.25s ease";
+        setTimeout(() => toast.remove(), 260);
       }, 3600);
     }
 
-    function getPlainEnglishErrorHint(code) {
-      switch (code) {
-        case "auth/unauthorized-domain":
-          return `This domain (${window.location.hostname}) is not authorized in Firebase. Go to Firebase Console → Authentication → Settings → Authorized domains and add "${window.location.hostname}".`;
-        case "auth/popup-blocked":
-          return "Your browser blocked the Google Sign-In pop-up. Allow pop-ups for this site or wait for the automatic redirect sign-in.";
-        case "auth/popup-closed-by-user":
-          return "The Google Sign-In window was closed before finishing. Click Sign in with Google to try again.";
-        case "auth/operation-not-allowed":
-          return "Google Sign-In is not enabled in Firebase. Go to Firebase Console → Authentication → Sign-in method and enable Google.";
-        case "permission-denied":
-          return "Your Firestore Security Rules rejected this write. Make sure you are signed in with an authorized school email domain.";
-        default:
-          return "Please check your internet connection and Firebase Authentication / Firestore settings.";
-      }
-    }
-
     function showErrorBanner(title, err) {
-      const code = err?.code || "unknown-error";
-      const hint = getPlainEnglishErrorHint(code);
+      const code = err?.code || "error";
+      const msg = err?.message || String(err || "Unknown error");
+      let hint = msg;
+
+      if (code === "auth/unauthorized-domain") {
+        hint = `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains.`;
+      } else if (code === "auth/popup-blocked") {
+        hint = "Your browser blocked the sign-in pop-up. Allow pop-ups or wait for redirect sign-in.";
+      } else if (code === "auth/operation-not-allowed") {
+        hint = "Enable Google Sign-In under Firebase Console → Authentication → Sign-in method.";
+      } else if (code === "permission-denied") {
+        hint = `Your Firestore Security Rules rejected this write. Make sure you are signed in with an authorized school email domain. (${msg})`;
+      }
+
       document.getElementById("status-error-title").textContent = title;
       document.getElementById("status-error-code").textContent = code;
-      document.getElementById("status-error-hint").textContent = `${hint}${err?.message ? ` (${err.message})` : ""}`;
+      document.getElementById("status-error-hint").textContent = hint;
       document.getElementById("status-error-banner").classList.remove("hidden");
-      lucide.createIcons();
     }
 
     function hideErrorBanner() {
@@ -997,28 +1100,32 @@
     function handleFirestoreError(err, actionLabel) {
       console.error(`Firestore error (${actionLabel}):`, err);
       showErrorBanner(`Could not ${actionLabel}`, err);
-      showToast("Database Error", err?.code === "permission-denied" ? "Permission denied. Check your school account." : `Failed to ${actionLabel}.`, "error");
+      showToast("Database Error", `Could not ${actionLabel}. Check the banner above.`, "error");
     }
 
-    // ==================== BULLETPROOF GOOGLE SIGN-IN ====================
+    // ==================== AUTHENTICATION ====================
+    function requireSignedIn() {
+      if (!state.user) {
+        showToast("Staff Sign-In Required", "Please click 'Sign in with Google' in the top right first.", "warning");
+        return false;
+      }
+      return true;
+    }
+
     async function handleGoogleSignIn() {
       hideErrorBanner();
       try {
         await signInWithPopup(auth, googleProvider);
       } catch (err) {
-        console.warn("signInWithPopup error:", err);
-        if (
-          err?.code === "auth/popup-blocked" ||
-          err?.code === "auth/popup-closed-by-user" ||
-          err?.code === "auth/operation-not-supported-in-this-environment"
-        ) {
-          showToast("Redirecting to Google", "Switching to redirect sign-in...", "info");
+        console.warn("Popup sign-in error:", err);
+        if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
           try {
+            showToast("Redirecting to Google", "Pop-up was blocked; redirecting to Google Sign-In...", "info");
             await signInWithRedirect(auth, googleProvider);
           } catch (redirectErr) {
             showErrorBanner("Google Sign-In Failed", redirectErr);
           }
-        } else {
+        } else if (err?.code !== "auth/popup-closed-by-user") {
           showErrorBanner("Google Sign-In Failed", err);
         }
       }
@@ -1027,104 +1134,152 @@
     async function handleGoogleSignOut() {
       try {
         await signOut(auth);
-        showToast("Signed Out", "Switched back to View-Only mode.", "info");
+        showToast("Signed Out", "Switched back to View-Only Mode.", "info");
       } catch (err) {
-        showErrorBanner("Sign Out Failed", err);
+        showErrorBanner("Sign-Out Error", err);
       }
     }
 
-    function requireSignedIn() {
-      if (state.user) return true;
-      showToast("Sign In Required", "Please sign in with your Google account to make changes.", "warning");
-      return false;
-    }
-
     function updateAuthUI() {
-      const signInBtn = document.getElementById("google-signin-btn");
-      const profilePill = document.getElementById("user-profile-pill");
-      const viewOnlyBanner = document.getElementById("view-only-banner");
-      const authBadge = document.getElementById("auth-status-badge");
-      const teacherInput = document.getElementById("teacher-name-input");
+      const signedIn = Boolean(state.user);
+      document.getElementById("google-signin-btn").classList.toggle("hidden", signedIn);
+      const pill = document.getElementById("user-profile-pill");
+      pill.classList.toggle("hidden", !signedIn);
+      pill.classList.toggle("flex", signedIn);
 
-      if (state.user) {
-        signInBtn.classList.add("hidden");
-        profilePill.classList.remove("hidden");
-        profilePill.classList.add("flex");
-        viewOnlyBanner.classList.add("hidden");
+      const badge = document.getElementById("auth-status-badge");
+      if (signedIn) {
+        badge.textContent = "Staff";
+        badge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
         document.getElementById("header-user-name").textContent = state.user.displayName || "Staff Member";
         document.getElementById("header-user-email").textContent = state.user.email || "";
-        authBadge.textContent = "Staff Signed In";
-        authBadge.className = "hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700";
-        if (teacherInput && !teacherInput.value.trim()) {
-          teacherInput.value = state.user.displayName || state.user.email || "";
+        document.getElementById("view-only-banner").classList.add("hidden");
+
+        const teacherInput = document.getElementById("teacher-name-input");
+        if (!teacherInput.value.trim()) {
+          teacherInput.value = state.user.displayName || localStorage.getItem("coatl_teacher_name") || "";
         }
       } else {
-        signInBtn.classList.remove("hidden");
-        profilePill.classList.add("hidden");
-        profilePill.classList.remove("flex");
-        if (!state.displayMode) viewOnlyBanner.classList.remove("hidden");
-        authBadge.textContent = "View-Only";
-        authBadge.className = "hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600";
+        badge.textContent = "View-Only";
+        badge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15";
+        if (!state.displayMode) {
+          document.getElementById("view-only-banner").classList.remove("hidden");
+        }
       }
       updateSeedBanners();
     }
 
-    // ==================== FIRESTORE REAL-TIME LISTENERS ====================
-    function startFirestoreSync() {
-      const syncDot = document.getElementById("sync-dot");
-      const syncStatus = document.getElementById("sync-status");
+    // ==================== FIRESTORE REAL-TIME SYNC ====================
+    function setSyncStatus(connected, label) {
+      const dot = document.getElementById("sync-dot");
+      const text = document.getElementById("sync-status");
+      text.textContent = label;
+      dot.className = connected
+        ? "w-2 h-2 rounded-full bg-emerald-400"
+        : "w-2 h-2 rounded-full bg-rose-400 animate-pulse";
+    }
 
-      // 1. Houses collection
+    function startFirestoreSync() {
+      // 1. Campus Branding Logo (`settings/branding`)
+      onSnapshot(
+        doc(db, "settings", "branding"),
+        (snap) => {
+          state.campusLogoDataUrl = snap.exists() ? (snap.data().logoDataUrl || "") : "";
+          renderCampusLogos();
+        },
+        (err) => {
+          console.warn("Branding listener error:", err);
+          renderCampusLogos();
+        }
+      );
+
+      // 2. Houses
       onSnapshot(
         collection(db, "houses"),
-        (snapshot) => {
-          state.houses = snapshot.docs.map(normalizeHouseDoc);
-          syncDot.className = "w-2 h-2 rounded-full bg-emerald-500";
-          syncStatus.textContent = "Live Sync";
+        (snap) => {
+          state.houses = snap.docs.map(d => ({
+            id: d.id,
+            ...d.data(),
+            totalPoints: Number(d.data().totalPoints) || 0
+          }));
+          setSyncStatus(true, "Live Sync");
           renderAll();
         },
         (err) => {
-          syncDot.className = "w-2 h-2 rounded-full bg-rose-500";
-          syncStatus.textContent = "Sync Error";
+          setSyncStatus(false, "Sync Error");
           handleFirestoreError(err, "sync houses");
         }
       );
 
-      // 2. Students collection
+      // 3. Students (5-field schema: studentId, lastName, firstName, section, houseId)
       onSnapshot(
         collection(db, "students"),
-        (snapshot) => {
-          state.students = snapshot.docs.map(normalizeStudentDoc);
+        (snap) => {
+          state.students = snap.docs.map(d => {
+            const data = d.data();
+            return {
+              studentId: String(data.studentId || d.id),
+              lastName: String(data.lastName || ""),
+              firstName: String(data.firstName || ""),
+              section: String(data.section || ""),
+              houseId: String(data.houseId || "")
+            };
+          });
+          renderSectionDropdown();
+          renderStudentRoster();
           if (state.selectedStudent) {
-            const refreshed = state.students.find(s => s.studentId === state.selectedStudent.studentId);
-            if (refreshed) state.selectedStudent = refreshed;
+            const updated = state.students.find(s => s.studentId === state.selectedStudent.studentId);
+            if (updated) {
+              state.selectedStudent = updated;
+              renderSelectedStudentCard();
+            }
           }
-          renderAll();
+          lucide.createIcons();
         },
         (err) => handleFirestoreError(err, "sync students")
       );
 
-      // 3. Point Awards collection (latest 50 ordered by createdAt desc)
-      const awardsQuery = query(collection(db, "pointAwards"), orderBy("createdAt", "desc"), limit(50));
+      // 4. Point Awards Feed (latest 60)
       onSnapshot(
-        awardsQuery,
-        (snapshot) => {
-          state.pointAwards = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        query(collection(db, "pointAwards"), orderBy("createdAt", "desc"), limit(60)),
+        (snap) => {
+          state.pointAwards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           renderFeed();
           lucide.createIcons();
         },
-        (err) => handleFirestoreError(err, "sync point awards")
+        (err) => handleFirestoreError(err, "sync point feed")
       );
     }
 
     // ==================== FIRESTORE WRITE OPERATIONS ====================
+    async function uploadCampusLogo(file) {
+      if (!requireSignedIn()) return;
+      try {
+        const logoDataUrl = await resizeImageToDataUrl(file, 256);
+        await setDoc(doc(db, "settings", "branding"), { logoDataUrl, updatedAt: serverTimestamp() }, { merge: true });
+        showToast("Campus Logo Saved", "Edwin J. Kiest Coatls logo synced to all devices.");
+      } catch (err) {
+        handleFirestoreError(err, "upload campus logo");
+      }
+    }
+
+    async function removeCampusLogo() {
+      if (!requireSignedIn()) return;
+      try {
+        await setDoc(doc(db, "settings", "branding"), { logoDataUrl: "", updatedAt: serverTimestamp() }, { merge: true });
+        showToast("Custom Logo Removed", "Reverted to default local/fallback crest.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "remove campus logo");
+      }
+    }
+
     async function initializeRonClarkHouses() {
       if (!requireSignedIn()) return;
       const existingNames = new Set(state.houses.map(h => normalizeText(h.name)));
       const missing = RON_CLARK_HOUSES.filter(h => !existingNames.has(normalizeText(h.name)));
 
       if (missing.length === 0) {
-        showToast("All 8 Houses Present", "All 8 Ron Clark Academy houses are already in your database.", "info");
+        showToast("All 8 Houses Ready", "All 8 Ron Clark Academy houses are already set up.", "info");
         return;
       }
 
@@ -1135,7 +1290,7 @@
           batch.set(ref, h);
         });
         await batch.commit();
-        showToast("Ron Clark Houses Ready!", `Added ${missing.length} house${missing.length === 1 ? "" : "s"} without overwriting existing data.`);
+        showToast("8 Ron Clark Houses Added!", `Created ${missing.length} house${missing.length === 1 ? "" : "s"}.`);
       } catch (err) {
         handleFirestoreError(err, "initialize Ron Clark houses");
       }
@@ -1148,7 +1303,7 @@
           await updateDoc(doc(db, "houses", id), {
             name: name.trim(),
             motto: motto.trim(),
-            icon: icon.trim(),
+            icon: icon.trim() || "🏫",
             color
           });
           showToast("House Updated", `${name.trim()} saved.`);
@@ -1156,9 +1311,9 @@
           await addDoc(collection(db, "houses"), {
             name: name.trim(),
             motto: motto.trim(),
-            icon: icon.trim(),
+            icon: icon.trim() || "🏫",
             color,
-            logoUrl: "",
+            logoDataUrl: "",
             totalPoints: 0
           });
           showToast("House Created", `${name.trim()} added.`);
@@ -1172,11 +1327,9 @@
 
     async function uploadHouseLogo(houseId, file) {
       if (!requireSignedIn()) return;
-      if (!file) return;
       try {
-        showToast("Processing Logo...", "Resizing and optimizing image...", "info");
-        const dataUrl = await resizeLogoImage(file);
-        await updateDoc(doc(db, "houses", houseId), { logoUrl: dataUrl });
+        const logoDataUrl = await resizeImageToDataUrl(file, 256);
+        await updateDoc(doc(db, "houses", houseId), { logoDataUrl, logoUrl: "" });
         const house = getHouseById(houseId);
         showToast("Logo Uploaded!", `Custom crest saved for ${house.name}.`);
       } catch (err) {
@@ -1187,9 +1340,8 @@
     async function removeHouseLogo(houseId) {
       if (!requireSignedIn()) return;
       try {
-        await updateDoc(doc(db, "houses", houseId), { logoUrl: "" });
-        const house = getHouseById(houseId);
-        showToast("Logo Removed", `${house.name} reverted to its fallback icon.`, "info");
+        await updateDoc(doc(db, "houses", houseId), { logoDataUrl: "", logoUrl: "" });
+        showToast("Logo Removed", "Reverted to house emoji icon.", "info");
       } catch (err) {
         handleFirestoreError(err, "remove house logo");
       }
@@ -1199,8 +1351,7 @@
       if (!requireSignedIn()) return;
       try {
         await updateDoc(doc(db, "houses", houseId), { totalPoints: 0 });
-        const house = getHouseById(houseId);
-        showToast("Points Reset", `${house.name} points reset to 0.`, "info");
+        showToast("Points Reset", "House total reset to 0.", "info");
       } catch (err) {
         handleFirestoreError(err, "reset house points");
       }
@@ -1210,28 +1361,29 @@
       if (!requireSignedIn()) return;
       try {
         await deleteDoc(doc(db, "houses", houseId));
-        showToast("House Deleted", "House removed from Firebase.", "info");
+        showToast("House Deleted", "House removed from database.", "info");
       } catch (err) {
         handleFirestoreError(err, "delete house");
       }
     }
 
-    async function saveStudent(studentData, originalId = null) {
+    async function saveStudent({ studentId, lastName, firstName, section, houseId }, originalId = null) {
       if (!requireSignedIn()) return null;
-      const cleanId = studentData.studentId.trim();
-      const payload = {
-        studentId: cleanId,
-        lastName: studentData.lastName.trim(),
-        firstName: studentData.firstName.trim(),
-        section: studentData.section.trim(),
-        houseId: studentData.houseId
+      const clean = {
+        studentId: studentId.trim(),
+        lastName: lastName.trim(),
+        firstName: firstName.trim(),
+        section: section.trim(),
+        houseId
       };
       try {
-        if (originalId && originalId !== cleanId) {
-          await deleteDoc(doc(db, "students", originalId));
+        const batch = writeBatch(db);
+        if (originalId && originalId !== clean.studentId) {
+          batch.delete(doc(db, "students", originalId));
         }
-        await setDoc(doc(db, "students", cleanId), payload);
-        return payload;
+        batch.set(doc(db, "students", clean.studentId), clean);
+        await batch.commit();
+        return clean;
       } catch (err) {
         handleFirestoreError(err, "save student");
         return null;
@@ -1242,40 +1394,46 @@
       if (!requireSignedIn()) return;
       try {
         await deleteDoc(doc(db, "students", studentId));
-        if (state.selectedStudent?.studentId === studentId) clearSelectedStudent();
-        showToast("Student Removed", "Student deleted from roster.", "info");
+        showToast("Student Removed", `Removed student ID ${studentId}.`, "info");
       } catch (err) {
         handleFirestoreError(err, "delete student");
       }
     }
 
-    async function awardPointsToStudent({ student, points, reason, teacherName }) {
+    async function awardPointsToStudent({ student, points, reason, note, teacherName }) {
       if (!requireSignedIn()) return false;
       const house = getHouseById(student.houseId);
-      const pts = Number(points);
-      const studentName = getStudentFullName(student);
+      if (!house.id) {
+        showToast("No House Assigned", "Assign this student to a house before awarding points.", "warning");
+        return false;
+      }
+
+      const fullName = getStudentFullName(student);
+      const cleanTeacher = teacherName.trim() || state.user?.displayName || "Staff";
+      localStorage.setItem("coatl_teacher_name", cleanTeacher);
+
       try {
         const batch = writeBatch(db);
+        batch.update(doc(db, "houses", house.id), {
+          totalPoints: increment(points)
+        });
         const awardRef = doc(collection(db, "pointAwards"));
         batch.set(awardRef, {
           studentId: student.studentId,
-          studentName,
-          section: student.section,
-          houseId: student.houseId,
+          studentName: fullName,
+          section: student.section || "",
+          houseId: house.id,
           houseName: house.name,
-          points: pts,
-          reason: reason.trim(),
-          awardedBy: teacherName.trim(),
+          houseColor: house.color,
+          points,
+          reason,
+          note: note.trim(),
+          awardedBy: cleanTeacher,
           awardedByEmail: state.user?.email || "",
           createdAt: serverTimestamp()
         });
-
-        batch.update(doc(db, "houses", student.houseId), {
-          totalPoints: increment(pts)
-        });
-
         await batch.commit();
-        showToast(`+${pts} Points Awarded!`, `${studentName} earned points for ${house.name}.`);
+        showToast(`+${points} Points to ${house.name}!`, `${fullName} (${reason})`);
         return true;
       } catch (err) {
         handleFirestoreError(err, "award points");
@@ -1283,14 +1441,14 @@
       }
     }
 
-    // ==================== CAMERA BARCODE SCANNER ====================
+    // ==================== BARCODE SCANNING & LOOKUP ====================
     async function startCameraScanner() {
       const errorBox = document.getElementById("camera-error");
       const errorMsg = document.getElementById("camera-error-msg");
       errorBox.classList.add("hidden");
 
       if (typeof Html5Qrcode === "undefined") {
-        errorMsg.textContent = "Barcode scanner library failed to load. Check your network connection.";
+        errorMsg.textContent = "Barcode scanner library failed to load. Please refresh the page.";
         errorBox.classList.remove("hidden");
         return;
       }
@@ -1303,26 +1461,37 @@
         document.getElementById("start-camera-btn").classList.add("hidden");
         document.getElementById("stop-camera-btn").classList.remove("hidden");
 
+        const formats = [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ];
+
         await html5QrCode.start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 120 } },
+          { fps: 12, qrbox: { width: 250, height: 130 }, formatsToSupport: formats },
           (decodedText) => {
             const now = Date.now();
-            if (now - lastScanTime < 1800) return;
+            if (decodedText === lastScanText && now - lastScanTime < 2200) return;
+            lastScanText = decodedText;
             lastScanTime = now;
+            if (navigator.vibrate) navigator.vibrate(80);
             document.getElementById("manual-id-input").value = decodedText.trim();
             handleStudentLookup(decodedText.trim());
-            showToast("Barcode Scanned", `ID: ${decodedText.trim()}`, "info");
           },
           () => {}
         );
         isCameraRunning = true;
       } catch (err) {
-        console.error("Camera start error:", err);
+        console.error("Camera error:", err);
         document.getElementById("camera-placeholder").classList.remove("hidden");
         document.getElementById("start-camera-btn").classList.remove("hidden");
         document.getElementById("stop-camera-btn").classList.add("hidden");
-        errorMsg.textContent = "Camera access denied or unavailable. Ensure you are on HTTPS and allowed camera permissions.";
+        errorMsg.textContent = "Camera access denied or unavailable. Make sure you are on HTTPS and allowed camera permissions.";
         errorBox.classList.remove("hidden");
       }
     }
@@ -1332,7 +1501,7 @@
         try {
           await html5QrCode.stop();
         } catch (err) {
-          console.warn("Error stopping camera:", err);
+          console.warn("Stop camera warning:", err);
         }
       }
       isCameraRunning = false;
@@ -1341,27 +1510,22 @@
       document.getElementById("stop-camera-btn").classList.add("hidden");
     }
 
-    // ==================== STUDENT LOOKUP ====================
     function handleStudentLookup(rawId) {
-      const id = (rawId || "").trim();
+      const id = String(rawId || "").trim();
       if (!id) return;
 
-      const student = state.students.find(s => s.studentId.toLowerCase() === id.toLowerCase());
-      const emptyEl = document.getElementById("scan-empty-state");
-      const quickRegEl = document.getElementById("quick-register-card");
-      const awardEl = document.getElementById("award-card");
+      const match = state.students.find(s => s.studentId.toLowerCase() === id.toLowerCase());
+      document.getElementById("scan-empty-state").classList.add("hidden");
 
-      if (student) {
-        state.selectedStudent = student;
-        emptyEl.classList.add("hidden");
-        quickRegEl.classList.add("hidden");
-        awardEl.classList.remove("hidden");
+      if (match) {
+        state.selectedStudent = match;
+        document.getElementById("quick-register-card").classList.add("hidden");
+        document.getElementById("award-card").classList.remove("hidden");
         renderSelectedStudentCard();
       } else {
         state.selectedStudent = null;
-        emptyEl.classList.add("hidden");
-        awardEl.classList.add("hidden");
-        quickRegEl.classList.remove("hidden");
+        document.getElementById("award-card").classList.add("hidden");
+        document.getElementById("quick-register-card").classList.remove("hidden");
         document.getElementById("qr-student-id").value = id;
         document.getElementById("qr-student-first-name").value = "";
         document.getElementById("qr-student-last-name").value = "";
@@ -1379,6 +1543,125 @@
       document.getElementById("manual-id-input").focus();
     }
 
+    // ==================== LIVE NAME SEARCH AUTOCOMPLETE ====================
+    function closeNameSearchDropdown() {
+      const dropdown = document.getElementById("student-name-dropdown");
+      dropdown.classList.add("hidden");
+      dropdown.innerHTML = "";
+      state.nameSearchMatches = [];
+      state.nameSearchActiveIndex = -1;
+    }
+
+    function updateNameSearchHighlight() {
+      const dropdown = document.getElementById("student-name-dropdown");
+      const items = dropdown.querySelectorAll(".name-search-option");
+      items.forEach((item, idx) => {
+        const isActive = idx === state.nameSearchActiveIndex;
+        item.classList.toggle("bg-[#00A8C6]/10", isActive);
+        item.setAttribute("aria-selected", isActive ? "true" : "false");
+        if (isActive) {
+          item.scrollIntoView({ block: "nearest" });
+        }
+      });
+    }
+
+    function selectStudentFromNameSearch(studentId) {
+      const input = document.getElementById("student-name-search-input");
+      const clearBtn = document.getElementById("clear-name-search-btn");
+      closeNameSearchDropdown();
+      input.value = "";
+      clearBtn.classList.add("hidden");
+      handleStudentLookup(studentId);
+    }
+
+    function renderNameSearchDropdown(rawQuery) {
+      const dropdown = document.getElementById("student-name-dropdown");
+      const clearBtn = document.getElementById("clear-name-search-btn");
+      const q = normalizeText(rawQuery);
+
+      clearBtn.classList.toggle("hidden", !rawQuery.length);
+
+      if (!q) {
+        closeNameSearchDropdown();
+        return;
+      }
+
+      const scored = [];
+      for (const s of state.students) {
+        const first = normalizeText(s.firstName);
+        const last = normalizeText(s.lastName);
+        const full = `${first} ${last}`.trim();
+        const rev = `${last}, ${first}`.trim();
+        const id = normalizeText(s.studentId);
+        const sec = normalizeText(s.section);
+
+        let score = 0;
+        if (first.startsWith(q) || last.startsWith(q) || full.startsWith(q) || rev.startsWith(q)) {
+          score = 3;
+        } else if (id.startsWith(q) || sec.startsWith(q)) {
+          score = 2;
+        } else if (first.includes(q) || last.includes(q) || full.includes(q) || rev.includes(q) || id.includes(q) || sec.includes(q)) {
+          score = 1;
+        }
+
+        if (score > 0) {
+          scored.push({ student: s, score });
+        }
+      }
+
+      scored.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.student.lastName.localeCompare(b.student.lastName) || a.student.firstName.localeCompare(b.student.firstName);
+      });
+
+      const matches = scored.slice(0, 12).map(item => item.student);
+      state.nameSearchMatches = matches;
+      state.nameSearchActiveIndex = matches.length > 0 ? 0 : -1;
+
+      if (matches.length === 0) {
+        dropdown.innerHTML = `
+          <div class="px-4 py-5 text-center text-xs font-semibold text-slate-400">
+            No matching students found for "${escapeHtml(rawQuery.trim())}".
+          </div>
+        `;
+        dropdown.classList.remove("hidden");
+        return;
+      }
+
+      dropdown.innerHTML = matches.map((s, idx) => {
+        const house = getHouseById(s.houseId);
+        const fullName = getStudentFullName(s);
+        const activeClass = idx === state.nameSearchActiveIndex ? "bg-[#00A8C6]/10" : "";
+        return `
+          <button
+            type="button"
+            role="option"
+            aria-selected="${idx === state.nameSearchActiveIndex ? "true" : "false"}"
+            data-student-id="${escapeHtml(s.studentId)}"
+            class="name-search-option w-full text-left px-3.5 py-2.5 hover:bg-[#00A8C6]/10 transition-colors flex items-center justify-between gap-3 ${activeClass}"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center p-1 shrink-0 bg-slate-50 border" style="border-color: ${house.color};">
+                ${renderHouseLogoMarkup(house, "w-7 h-7", "text-lg")}
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(fullName)}</p>
+                <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                  <span class="text-[11px] font-mono font-bold text-slate-500">ID: ${escapeHtml(s.studentId)}</span>
+                  ${s.section ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${escapeHtml(s.section)}</span>` : ""}
+                </div>
+              </div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background-color: ${house.color};">
+              ${escapeHtml(house.name)}
+            </span>
+          </button>
+        `;
+      }).join("");
+
+      dropdown.classList.remove("hidden");
+    }
+
     // ==================== NAVIGATION & TV DISPLAY MODE ====================
     function switchTab(tabName) {
       state.activeTab = tabName;
@@ -1388,14 +1671,14 @@
       document.querySelectorAll(".nav-tab-btn").forEach(btn => {
         const active = btn.dataset.tab === tabName;
         btn.className = active
-          ? "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all bg-white text-indigo-600 shadow-sm"
-          : "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900";
+          ? "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-bold flex items-center gap-1.5 transition-all bg-[#C42126] text-white shadow-sm"
+          : "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-200 hover:text-white hover:bg-white/10";
       });
 
       document.querySelectorAll(".mobile-tab-btn").forEach(btn => {
         const active = btn.dataset.tab === tabName;
         btn.className = active
-          ? "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-indigo-600 font-bold text-[11px]"
+          ? "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[#C42126] font-bold text-[11px]"
           : "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]";
       });
 
@@ -1466,15 +1749,14 @@
         return `
           <button type="button" data-reason="${escapeHtml(r.label)}" class="reason-chip-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
             active
-              ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-              : "bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300"
+              ? "bg-[#12234B] text-white border-[#12234B] shadow-sm"
+              : "bg-slate-50 text-slate-700 border-slate-200 hover:border-[#00A8C6]"
           }">
             <span>${r.icon}</span>
             <span>${escapeHtml(r.label)}</span>
           </button>
         `;
       }).join("");
-      document.getElementById("custom-reason-wrap").classList.toggle("hidden", state.selectedReason !== "Custom");
     }
 
     function renderHouseDropdowns() {
@@ -1515,7 +1797,7 @@
       const fullName = getStudentFullName(student);
       const house = getHouseById(student.houseId);
 
-      document.getElementById("selected-student-banner").style.background = `linear-gradient(135deg, ${house.color} 0%, #0f172a 160%)`;
+      document.getElementById("selected-student-banner").style.background = `linear-gradient(135deg, ${house.color} 0%, #12234B 160%)`;
       document.getElementById("selected-student-crest").innerHTML = renderHouseLogoMarkup(house, "w-12 h-12", "text-3xl");
       document.getElementById("selected-student-name").textContent = fullName;
       document.getElementById("selected-student-id-badge").textContent = `ID: ${student.studentId}`;
@@ -1544,7 +1826,7 @@
       }
 
       if (isDark) {
-        // 4x2 Grid specifically designed so all 8 Ron Clark houses fit neatly on a 16:9 TV screen
+        // 4x2 Grid designed so all 8 Ron Clark houses fit neatly on a 16:9 TV screen
         listEl.className = "grid grid-cols-2 md:grid-cols-4 gap-4";
         listEl.innerHTML = sorted.map((h, idx) => {
           const pct = Math.max(5, Math.round((h.totalPoints / maxPts) * 100));
@@ -1626,7 +1908,7 @@
 
       listEl.innerHTML = filtered.map(award => {
         const house = getHouseById(award.houseId);
-        const houseColor = house.color || award.houseColor || "#4f46e5";
+        const houseColor = house.color || award.houseColor || "#12234B";
         const houseName = house.name || award.houseName || "House";
         const fullName = award.studentName || award.studentId;
         const teacher = award.awardedBy || award.teacherName || "Staff";
@@ -1647,9 +1929,10 @@
                     <span>${escapeHtml(houseName)}</span>
                   </span>
                 </div>
-                <p class="text-xs font-semibold mt-1.5 ${isDark ? "text-indigo-300" : "text-indigo-700"}">
+                <p class="text-xs font-semibold mt-1.5 ${isDark ? "text-[#00A8C6]" : "text-[#12234B]"}">
                   ${escapeHtml(award.reason || "House Points")}
                 </p>
+                ${award.note ? `<p class="text-[11px] italic mt-0.5 ${isDark ? "text-slate-300" : "text-slate-600"}">"${escapeHtml(award.note)}"</p>` : ""}
                 <p class="text-[11px] mt-1 ${isDark ? "text-slate-400" : "text-slate-400"}">
                   By <span class="font-semibold">${escapeHtml(teacher)}</span> • ${formatRelativeTime(ts)}
                 </p>
@@ -1670,49 +1953,52 @@
         return;
       }
 
-      grid.innerHTML = state.houses.map(h => `
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-4" style="border-top: 4px solid ${h.color};">
-          <div class="flex items-start gap-3">
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center p-1.5 shrink-0 bg-slate-50 border border-slate-200">
-              ${renderHouseLogoMarkup(h, "w-12 h-12", "text-3xl")}
+      grid.innerHTML = state.houses.map(h => {
+        const hasLogo = Boolean(getHouseLogoSrc(h));
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-4" style="border-top: 4px solid ${h.color};">
+            <div class="flex items-start gap-3">
+              <div class="w-16 h-16 rounded-2xl flex items-center justify-center p-1.5 shrink-0 bg-slate-50 border border-slate-200">
+                ${renderHouseLogoMarkup(h, "w-12 h-12", "text-3xl")}
+              </div>
+              <div class="min-w-0 flex-1">
+                <h3 class="font-extrabold text-slate-900 text-base truncate">${escapeHtml(h.name)}</h3>
+                ${h.motto ? `<p class="text-[11px] font-semibold text-slate-500 truncate">${escapeHtml(h.motto)}</p>` : ""}
+                <p class="text-sm font-black mt-1" style="color: ${h.color};">${h.totalPoints.toLocaleString()} pts</p>
+              </div>
             </div>
-            <div class="min-w-0 flex-1">
-              <h3 class="font-extrabold text-slate-900 text-base truncate">${escapeHtml(h.name)}</h3>
-              ${h.motto ? `<p class="text-[11px] font-semibold text-slate-500 truncate">${escapeHtml(h.motto)}</p>` : ""}
-              <p class="text-sm font-black mt-1" style="color: ${h.color};">${h.totalPoints.toLocaleString()} pts</p>
-            </div>
-          </div>
 
-          <!-- Logo Upload / Remove Controls -->
-          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-            <label class="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer transition-colors">
-              <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
-              <span>${h.logoUrl ? "Change Logo" : "Upload Logo"}</span>
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="house-logo-input hidden" data-house-id="${escapeHtml(h.id)}" />
-            </label>
-            ${h.logoUrl ? `
-              <button type="button" data-action="remove-logo" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors" title="Remove custom logo">
-                Remove
-              </button>
-            ` : ""}
-          </div>
+            <!-- Logo Upload / Remove Controls -->
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+              <label class="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#00A8C6]/10 hover:bg-[#00A8C6]/20 text-[#007a91] text-xs font-bold cursor-pointer transition-colors">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                <span>${hasLogo ? "Change Logo" : "Upload Logo"}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="house-logo-input hidden" data-house-id="${escapeHtml(h.id)}" />
+              </label>
+              ${hasLogo ? `
+                <button type="button" data-action="remove-logo" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors" title="Remove custom logo">
+                  Remove
+                </button>
+              ` : ""}
+            </div>
 
-          <!-- Edit / Reset / Delete Controls -->
-          <div class="flex items-center justify-between gap-1 pt-2 border-t border-slate-100">
-            <button type="button" data-action="reset-house-points" data-house-id="${escapeHtml(h.id)}" class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors">
-              Reset Pts
-            </button>
-            <div class="flex items-center gap-1">
-              <button type="button" data-action="edit-house" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">
-                Edit
+            <!-- Edit / Reset / Delete Controls -->
+            <div class="flex items-center justify-between gap-1 pt-2 border-t border-slate-100">
+              <button type="button" data-action="reset-house-points" data-house-id="${escapeHtml(h.id)}" class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors">
+                Reset Pts
               </button>
-              <button type="button" data-action="delete-house" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors">
-                Delete
-              </button>
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="edit-house" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-[#12234B] hover:bg-slate-100 transition-colors">
+                  Edit
+                </button>
+                <button type="button" data-action="delete-house" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-[#C42126] hover:bg-rose-50 transition-colors">
+                  Delete
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     function renderStudentRoster() {
@@ -1760,10 +2046,10 @@
             </td>
             <td class="py-3 px-4 text-right">
               <div class="inline-flex items-center gap-1">
-                <button type="button" data-action="edit-student" data-student-id="${escapeHtml(s.studentId)}" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="Edit student">
+                <button type="button" data-action="edit-student" data-student-id="${escapeHtml(s.studentId)}" class="p-1.5 rounded-lg text-slate-500 hover:text-[#12234B] hover:bg-slate-100 transition-colors" title="Edit student">
                   <i data-lucide="pencil" class="w-4 h-4"></i>
                 </button>
-                <button type="button" data-action="delete-student" data-student-id="${escapeHtml(s.studentId)}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete student">
+                <button type="button" data-action="delete-student" data-student-id="${escapeHtml(s.studentId)}" class="p-1.5 rounded-lg text-slate-500 hover:text-[#C42126] hover:bg-rose-50 transition-colors" title="Delete student">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -1831,6 +2117,14 @@
       document.getElementById("enter-display-mode-btn").addEventListener("click", () => setDisplayMode(true));
       document.getElementById("exit-display-mode-btn").addEventListener("click", () => setDisplayMode(false));
 
+      // Campus Logo Upload & Remove
+      document.getElementById("campus-logo-upload-input").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) uploadCampusLogo(file);
+      });
+      document.getElementById("remove-campus-logo-btn").addEventListener("click", removeCampusLogo);
+
       // Initialize 8 Ron Clark Houses buttons
       document.querySelectorAll(".seed-rca-trigger").forEach(btn => {
         btn.addEventListener("click", initializeRonClarkHouses);
@@ -1840,6 +2134,69 @@
       document.getElementById("manual-lookup-form").addEventListener("submit", (e) => {
         e.preventDefault();
         handleStudentLookup(document.getElementById("manual-id-input").value);
+      });
+
+      // Live Student Name Search Autocomplete
+      const nameSearchInput = document.getElementById("student-name-search-input");
+      const nameSearchDropdown = document.getElementById("student-name-dropdown");
+      const clearNameSearchBtn = document.getElementById("clear-name-search-btn");
+      const nameSearchWrapper = document.getElementById("name-search-wrapper");
+
+      nameSearchInput.addEventListener("input", (e) => {
+        renderNameSearchDropdown(e.target.value);
+      });
+
+      nameSearchInput.addEventListener("focus", (e) => {
+        if (e.target.value.trim()) {
+          renderNameSearchDropdown(e.target.value);
+        }
+      });
+
+      nameSearchInput.addEventListener("keydown", (e) => {
+        const count = state.nameSearchMatches.length;
+        if (e.key === "Escape") {
+          closeNameSearchDropdown();
+          return;
+        }
+        if (count === 0) return;
+
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          state.nameSearchActiveIndex = (state.nameSearchActiveIndex + 1) % count;
+          updateNameSearchHighlight();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          state.nameSearchActiveIndex = (state.nameSearchActiveIndex - 1 + count) % count;
+          updateNameSearchHighlight();
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          const chosen = state.nameSearchMatches[state.nameSearchActiveIndex] || state.nameSearchMatches[0];
+          if (chosen) {
+            selectStudentFromNameSearch(chosen.studentId);
+          }
+        }
+      });
+
+      nameSearchDropdown.addEventListener("click", (e) => {
+        const optionBtn = e.target.closest(".name-search-option");
+        if (!optionBtn) return;
+        const studentId = optionBtn.dataset.studentId;
+        if (studentId) {
+          selectStudentFromNameSearch(studentId);
+        }
+      });
+
+      clearNameSearchBtn.addEventListener("click", () => {
+        nameSearchInput.value = "";
+        clearNameSearchBtn.classList.add("hidden");
+        closeNameSearchDropdown();
+        nameSearchInput.focus();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!nameSearchWrapper.contains(e.target)) {
+          closeNameSearchDropdown();
+        }
       });
 
       // Quick test buttons
@@ -1899,8 +2256,8 @@
         document.querySelectorAll(".point-preset-btn").forEach(btn => {
           const active = Number(btn.dataset.points) === state.selectedPoints;
           btn.className = active
-            ? "point-preset-btn py-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 font-extrabold text-base text-indigo-700 transition-all"
-            : "point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-indigo-500 hover:bg-indigo-50 transition-all";
+            ? "point-preset-btn py-3 rounded-xl border-2 border-[#C42126] bg-rose-50 font-extrabold text-base text-[#C42126] transition-all"
+            : "point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-[#C42126] hover:bg-rose-50 transition-all";
         });
       };
 
@@ -1915,9 +2272,6 @@
         if (!btn) return;
         state.selectedReason = btn.dataset.reason;
         renderReasonChips();
-        if (state.selectedReason === "Custom") {
-          document.getElementById("custom-reason-input").focus();
-        }
       });
 
       // Award points submit
@@ -1926,18 +2280,16 @@
         if (!state.selectedStudent) return;
         const points = Math.max(1, Number(customPtsInput.value) || 1);
         const teacherName = document.getElementById("teacher-name-input").value || state.user?.displayName || "Staff";
-        let reason = state.selectedReason;
-        if (reason === "Custom") {
-          reason = document.getElementById("custom-reason-input").value.trim() || "Great Job";
-        }
+        const note = document.getElementById("award-note-input").value || "";
         const ok = await awardPointsToStudent({
           student: state.selectedStudent,
           points,
-          reason,
+          reason: state.selectedReason,
+          note,
           teacherName
         });
         if (ok) {
-          document.getElementById("custom-reason-input").value = "";
+          document.getElementById("award-note-input").value = "";
           clearSelectedStudent();
         }
       });
@@ -2108,7 +2460,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "coatl_students_template.csv";
+        a.download = "kiest_coatls_students_template.csv";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -2185,7 +2537,14 @@
     // ==================== INITIALIZATION ====================
     async function init() {
       attachEventListeners();
+      renderCampusLogos();
       renderReasonChips();
+
+      const savedTeacher = localStorage.getItem("coatl_teacher_name");
+      if (savedTeacher) {
+        document.getElementById("teacher-name-input").value = savedTeacher;
+      }
+
       lucide.createIcons();
 
       // Handle redirect sign-in result if popup fell back to redirect
