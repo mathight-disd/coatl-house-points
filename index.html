@@ -14,8 +14,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- html5-qrcode for 1D & 2D Barcode Scanning -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Quagga2 for High-Accuracy 1D Linear Barcode Scanning (Code 128 / Code 39) -->
+  <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
 
   <style>
     :root {
@@ -42,14 +42,46 @@
       0% { opacity: 0; transform: scale(0.95); }
       100% { opacity: 1; transform: scale(1); }
     }
-    #barcode-reader {
+    #scanner-viewport {
+      position: relative;
       width: 100%;
+      aspect-ratio: 16 / 10;
+      min-height: 230px;
       border-radius: 1rem;
       overflow: hidden;
+      background-color: #12234B;
     }
-    #barcode-reader video {
-      border-radius: 0.75rem;
+    #scanner-viewport video,
+    #scanner-viewport canvas.drawingBuffer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
+    }
+    #scanner-viewport canvas.drawingBuffer {
+      display: none;
+    }
+    #scanner-reticle {
+      width: 84%;
+      height: 36%;
+      border-radius: 0.75rem;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 9999px rgba(8, 16, 36, 0.55);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #scanner-reticle.reticle-locked {
+      border-color: #10b981;
+      box-shadow: 0 0 0 9999px rgba(8, 16, 36, 0.45), 0 0 20px rgba(16, 185, 129, 0.85);
+    }
+    #scanner-laser {
+      background: linear-gradient(90deg, rgba(196, 33, 38, 0.2), #C42126 25%, #00A8C6 50%, #C42126 75%, rgba(196, 33, 38, 0.2));
+      box-shadow: 0 0 8px rgba(0, 168, 198, 0.8);
+      animation: laserPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes laserPulse {
+      0%, 100% { opacity: 0.65; }
+      50% { opacity: 1; }
     }
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
@@ -301,8 +333,8 @@
                   <i data-lucide="camera" class="w-4 h-4"></i>
                 </div>
                 <div>
-                  <h2 class="text-sm font-bold text-slate-900">Camera Barcode Scanner</h2>
-                  <p class="text-xs text-slate-500">Code 128, Code 39, EAN, UPC &amp; QR</p>
+                  <h2 class="text-sm font-bold text-slate-900">1D Badge Barcode Scanner</h2>
+                  <p class="text-xs text-slate-500">High-res Code 128, Code 39 &amp; student ID badges</p>
                 </div>
               </div>
               <div class="flex items-center gap-2">
@@ -317,16 +349,84 @@
               </div>
             </div>
 
-            <!-- Camera Viewport -->
-            <div class="relative rounded-2xl bg-[#12234B] min-h-[220px] flex flex-col items-center justify-center overflow-hidden border border-slate-200">
-              <div id="barcode-reader" class="w-full"></div>
-              <div id="camera-placeholder" class="p-6 text-center space-y-2">
+            <!-- Wide Horizontal 1D Camera Viewport -->
+            <div id="scanner-viewport" class="flex flex-col items-center justify-center border border-slate-200">
+              <!-- Native Video Element -->
+              <video id="scanner-video" autoplay playsinline muted class="hidden"></video>
+              <!-- Quagga2 Mount Container -->
+              <div id="quagga-target" class="hidden absolute inset-0 w-full h-full"></div>
+              <!-- Offscreen Cropped Canvas for Native 1D Engine -->
+              <canvas id="scanner-crop-canvas" class="hidden"></canvas>
+
+              <!-- 1D Horizontal Targeting Reticle Overlay -->
+              <div id="scanner-overlay" class="hidden absolute inset-0 z-10 pointer-events-none flex items-center justify-center">
+                <div id="scanner-reticle" class="relative flex items-center justify-center">
+                  <span class="absolute -top-0.5 -left-0.5 w-4 h-4 border-t-4 border-l-4 border-[#00A8C6] rounded-tl-md"></span>
+                  <span class="absolute -top-0.5 -right-0.5 w-4 h-4 border-t-4 border-r-4 border-[#00A8C6] rounded-tr-md"></span>
+                  <span class="absolute -bottom-0.5 -left-0.5 w-4 h-4 border-b-4 border-l-4 border-[#00A8C6] rounded-bl-md"></span>
+                  <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 border-b-4 border-r-4 border-[#00A8C6] rounded-br-md"></span>
+                  <div id="scanner-laser" class="w-[92%] h-0.5 rounded-full"></div>
+                </div>
+              </div>
+
+              <!-- Placeholder when Camera is Off -->
+              <div id="camera-placeholder" class="relative z-20 p-6 text-center space-y-2">
                 <div class="w-12 h-12 rounded-2xl bg-white/10 text-[#00A8C6] flex items-center justify-center mx-auto">
                   <i data-lucide="scan-line" class="w-6 h-6"></i>
                 </div>
                 <p class="text-sm font-semibold text-white">Camera is off</p>
                 <p class="text-xs text-slate-300 max-w-xs mx-auto">Tap "Start Camera" to scan a student's ID badge barcode directly with your phone or tablet.</p>
               </div>
+            </div>
+
+            <!-- Compact Camera Controls Bar (Shown While Scanning) -->
+            <div id="camera-controls-bar" class="hidden bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span id="scanner-engine-badge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#12234B] text-white">
+                    Native 1D Engine
+                  </span>
+                  <button id="switch-engine-btn" type="button" class="px-2 py-0.5 rounded-md bg-white hover:bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 transition-colors" title="Switch 1D Barcode Engine">
+                    Switch Engine
+                  </button>
+                </div>
+
+                <button id="camera-torch-btn" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-slate-200 text-xs font-bold text-slate-700 transition-colors">
+                  <i data-lucide="flashlight" class="w-3.5 h-3.5 text-amber-500"></i>
+                  <span id="camera-torch-label">Flash Off</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <!-- Camera Selector -->
+                <div id="camera-select-wrap" class="hidden">
+                  <label for="camera-select" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Camera Lens</label>
+                  <select id="camera-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-[#00A8C6]"></select>
+                </div>
+
+                <!-- Zoom Slider -->
+                <div id="camera-zoom-wrap" class="hidden">
+                  <div class="flex items-center justify-between mb-1">
+                    <label for="camera-zoom-slider" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Zoom</label>
+                    <span id="camera-zoom-value" class="text-[10px] font-extrabold text-[#12234B]">1.5x</span>
+                  </div>
+                  <input id="camera-zoom-slider" type="range" min="1" max="3" step="0.1" value="1.5" class="w-full accent-[#00A8C6] cursor-pointer" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Last Scanned Pill & Glare/Focus Tip -->
+            <div class="flex flex-col gap-2">
+              <div id="last-scan-pill" class="hidden items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                <span class="flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                  Last read:
+                </span>
+                <code id="last-scan-value" class="font-mono font-extrabold text-emerald-950"></code>
+              </div>
+              <p class="text-[11px] text-slate-500 leading-snug">
+                Hold badge 6–8 inches away, tilt slightly to avoid glare, and align barcode horizontally on the line.
+              </p>
             </div>
 
             <!-- Camera Error Box -->
@@ -898,10 +998,24 @@
       confirmCallback: null
     };
 
-    let html5QrCode = null;
-    let isCameraRunning = false;
-    let lastScanText = "";
-    let lastScanTime = 0;
+    // Dual-Engine 1D Barcode Scanner State
+    const scannerState = {
+      running: false,
+      engine: "native", // "native" or "quagga"
+      nativeSupported: false,
+      stream: null,
+      activeTrack: null,
+      selectedDeviceId: "",
+      torchOn: false,
+      rafId: null,
+      lastFrameTime: 0,
+      detector: null,
+      quaggaDetectedHandler: null,
+      pendingQuaggaCode: "",
+      pendingQuaggaTime: 0,
+      lastScanText: "",
+      lastScanTime: 0
+    };
 
     // ==================== UTILITY HELPERS ====================
     function escapeHtml(str) {
@@ -1113,405 +1227,405 @@
     }
 
     async function handleGoogleSignIn() {
-      hideErrorBanner();
+    // ==================== HIGH-ACCURACY 1D BARCODE SCANNING & LOOKUP ====================
+    function normalizeScannedBarcode(raw) {
+      return String(raw || "")
+        .trim()
+        .replace(/^\*+|\*+$/g, "")
+        .trim();
+    }
+
+    function playScanBeep() {
       try {
-        await signInWithPopup(auth, googleProvider);
-      } catch (err) {
-        console.warn("Popup sign-in error:", err);
-        if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1180, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+        osc.onended = () => ctx.close().catch(() => {});
+      } catch (_) {}
+    }
+
+    async function detectNativeBarcodeSupport() {
+      if (!("BarcodeDetector" in window)) return false;
+      try {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        return Array.isArray(supported) && (supported.includes("code_128") || supported.includes("code_39"));
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function triggerScanFeedback(rawCode) {
+      const cleanId = normalizeScannedBarcode(rawCode);
+      if (!cleanId) return;
+
+      const now = Date.now();
+      if (cleanId === scannerState.lastScanText && now - scannerState.lastScanTime < 2200) return;
+      scannerState.lastScanText = cleanId;
+      scannerState.lastScanTime = now;
+
+      // Audio + Haptic + Visual green reticle flash
+      playScanBeep();
+      if (navigator.vibrate) navigator.vibrate(70);
+
+      const reticle = document.getElementById("scanner-reticle");
+      if (reticle) {
+        reticle.classList.add("reticle-locked");
+        setTimeout(() => reticle.classList.remove("reticle-locked"), 550);
+      }
+
+      const pill = document.getElementById("last-scan-pill");
+      const valEl = document.getElementById("last-scan-value");
+      if (pill && valEl) {
+        valEl.textContent = cleanId;
+        pill.classList.remove("hidden");
+        pill.classList.add("flex");
+      }
+
+      document.getElementById("manual-id-input").value = cleanId;
+      handleStudentLookup(cleanId);
+    }
+
+    async function populateCameraList() {
+      const wrap = document.getElementById("camera-select-wrap");
+      const select = document.getElementById("camera-select");
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === "videoinput");
+        if (videoDevices.length <= 1) {
+          wrap.classList.add("hidden");
+          return;
+        }
+        const activeId = scannerState.activeTrack?.getSettings?.().deviceId || scannerState.selectedDeviceId;
+        select.innerHTML = videoDevices.map((d, idx) => {
+          const label = d.label || `Camera ${idx + 1}`;
+          const selected = d.deviceId === activeId ? "selected" : "";
+          return `<option value="${escapeHtml(d.deviceId)}" ${selected}>${escapeHtml(label)}</option>`;
+        }).join("");
+        wrap.classList.remove("hidden");
+      } catch (_) {
+        wrap.classList.add("hidden");
+      }
+    }
+
+    async function applyTrackCapabilities(track) {
+      scannerState.activeTrack = track || null;
+      scannerState.torchOn = false;
+
+      const zoomWrap = document.getElementById("camera-zoom-wrap");
+      const zoomSlider = document.getElementById("camera-zoom-slider");
+      const zoomVal = document.getElementById("camera-zoom-value");
+      const torchBtn = document.getElementById("camera-torch-btn");
+      const torchLabel = document.getElementById("camera-torch-label");
+
+      zoomWrap.classList.add("hidden");
+      torchBtn.classList.add("hidden");
+      torchLabel.textContent = "Flash Off";
+
+      if (!track || typeof track.getCapabilities !== "function") return;
+      const caps = track.getCapabilities();
+
+      // Continuous autofocus if supported
+      if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+        try {
+          await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+        } catch (_) {}
+      }
+
+      // Zoom control (default ~1.5x–1.8x if supported for sharper focus on small ID badges)
+      if (caps.zoom && typeof caps.zoom.min === "number" && typeof caps.zoom.max === "number" && caps.zoom.max > caps.zoom.min) {
+        const min = caps.zoom.min;
+        const max = Math.min(caps.zoom.max, 5);
+        const step = caps.zoom.step || 0.1;
+        const preferred = Math.min(max, Math.max(min, 1.6));
+        zoomSlider.min = String(min);
+        zoomSlider.max = String(max);
+        zoomSlider.step = String(step);
+        zoomSlider.value = String(preferred);
+        zoomVal.textContent = `${Number(preferred).toFixed(1)}x`;
+        zoomWrap.classList.remove("hidden");
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: preferred }] });
+        } catch (_) {}
+      }
+
+      // Torch / Flashlight control
+      if (caps.torch) {
+        torchBtn.classList.remove("hidden");
+      }
+    }
+
+    async function startNativeEngine() {
+      const video = document.getElementById("scanner-video");
+      const cropCanvas = document.getElementById("scanner-crop-canvas");
+      const quaggaTarget = document.getElementById("quagga-target");
+      quaggaTarget.classList.add("hidden");
+      video.classList.remove("hidden");
+
+      const baseVideoConstraints = scannerState.selectedDeviceId
+        ? {
+            deviceId: { exact: scannerState.selectedDeviceId },
+            width: { ideal: 1920, min: 1280 },
+            height: { ideal: 1080, min: 720 }
+          }
+        : {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920, min: 1280 },
+            height: { ideal: 1080, min: 720 }
+          };
+
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: baseVideoConstraints, audio: false });
+      } catch (_) {
+        // Fallback to standard constraints if HD is rejected by device
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: scannerState.selectedDeviceId
+            ? { deviceId: { exact: scannerState.selectedDeviceId } }
+            : { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+      }
+
+      scannerState.stream = stream;
+      video.srcObject = stream;
+      await video.play();
+
+      const track = stream.getVideoTracks()[0];
+      await applyTrackCapabilities(track);
+      await populateCameraList();
+
+      scannerState.detector = new window.BarcodeDetector({
+        formats: ["code_128", "code_39", "code_93", "codabar", "itf", "ean_13", "ean_8", "upc_a", "upc_e", "qr_code"]
+      });
+
+      const ctx = cropCanvas.getContext("2d", { willReadFrequently: true });
+
+      const scanLoop = async (ts) => {
+        if (!scannerState.running || scannerState.engine !== "native") return;
+        if (ts - scannerState.lastFrameTime >= 85 && video.readyState >= 2 && video.videoWidth > 0) {
+          scannerState.lastFrameTime = ts;
           try {
-            showToast("Redirecting to Google", "Pop-up was blocked; redirecting to Google Sign-In...", "info");
-            await signInWithRedirect(auth, googleProvider);
-          } catch (redirectErr) {
-            showErrorBanner("Google Sign-In Failed", redirectErr);
-          }
-        } else if (err?.code !== "auth/popup-closed-by-user") {
-          showErrorBanner("Google Sign-In Failed", err);
-        }
-      }
-    }
+            // Crop wide horizontal 1D targeting band (84% width x 36% height)
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            const cw = Math.round(vw * 0.84);
+            const ch = Math.round(vh * 0.36);
+            const sx = Math.round((vw - cw) / 2);
+            const sy = Math.round((vh - ch) / 2);
 
-    async function handleGoogleSignOut() {
-      try {
-        await signOut(auth);
-        showToast("Signed Out", "Switched back to View-Only Mode.", "info");
-      } catch (err) {
-        showErrorBanner("Sign-Out Error", err);
-      }
-    }
-
-    function updateAuthUI() {
-      const signedIn = Boolean(state.user);
-      document.getElementById("google-signin-btn").classList.toggle("hidden", signedIn);
-      const pill = document.getElementById("user-profile-pill");
-      pill.classList.toggle("hidden", !signedIn);
-      pill.classList.toggle("flex", signedIn);
-
-      const badge = document.getElementById("auth-status-badge");
-      if (signedIn) {
-        badge.textContent = "Staff";
-        badge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
-        document.getElementById("header-user-name").textContent = state.user.displayName || "Staff Member";
-        document.getElementById("header-user-email").textContent = state.user.email || "";
-        document.getElementById("view-only-banner").classList.add("hidden");
-
-        const teacherInput = document.getElementById("teacher-name-input");
-        if (!teacherInput.value.trim()) {
-          teacherInput.value = state.user.displayName || localStorage.getItem("coatl_teacher_name") || "";
-        }
-      } else {
-        badge.textContent = "View-Only";
-        badge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15";
-        if (!state.displayMode) {
-          document.getElementById("view-only-banner").classList.remove("hidden");
-        }
-      }
-      updateSeedBanners();
-    }
-
-    // ==================== FIRESTORE REAL-TIME SYNC ====================
-    function setSyncStatus(connected, label) {
-      const dot = document.getElementById("sync-dot");
-      const text = document.getElementById("sync-status");
-      text.textContent = label;
-      dot.className = connected
-        ? "w-2 h-2 rounded-full bg-emerald-400"
-        : "w-2 h-2 rounded-full bg-rose-400 animate-pulse";
-    }
-
-    function startFirestoreSync() {
-      // 1. Campus Branding Logo (`settings/branding`)
-      onSnapshot(
-        doc(db, "settings", "branding"),
-        (snap) => {
-          state.campusLogoDataUrl = snap.exists() ? (snap.data().logoDataUrl || "") : "";
-          renderCampusLogos();
-        },
-        (err) => {
-          console.warn("Branding listener error:", err);
-          renderCampusLogos();
-        }
-      );
-
-      // 2. Houses
-      onSnapshot(
-        collection(db, "houses"),
-        (snap) => {
-          state.houses = snap.docs.map(d => ({
-            id: d.id,
-            ...d.data(),
-            totalPoints: Number(d.data().totalPoints) || 0
-          }));
-          setSyncStatus(true, "Live Sync");
-          renderAll();
-        },
-        (err) => {
-          setSyncStatus(false, "Sync Error");
-          handleFirestoreError(err, "sync houses");
-        }
-      );
-
-      // 3. Students (5-field schema: studentId, lastName, firstName, section, houseId)
-      onSnapshot(
-        collection(db, "students"),
-        (snap) => {
-          state.students = snap.docs.map(d => {
-            const data = d.data();
-            return {
-              studentId: String(data.studentId || d.id),
-              lastName: String(data.lastName || ""),
-              firstName: String(data.firstName || ""),
-              section: String(data.section || ""),
-              houseId: String(data.houseId || "")
-            };
-          });
-          renderSectionDropdown();
-          renderStudentRoster();
-          if (state.selectedStudent) {
-            const updated = state.students.find(s => s.studentId === state.selectedStudent.studentId);
-            if (updated) {
-              state.selectedStudent = updated;
-              renderSelectedStudentCard();
+            if (cropCanvas.width !== cw || cropCanvas.height !== ch) {
+              cropCanvas.width = cw;
+              cropCanvas.height = ch;
             }
-          }
-          lucide.createIcons();
-        },
-        (err) => handleFirestoreError(err, "sync students")
-      );
+            ctx.drawImage(video, sx, sy, cw, ch, 0, 0, cw, ch);
 
-      // 4. Point Awards Feed (latest 60)
-      onSnapshot(
-        query(collection(db, "pointAwards"), orderBy("createdAt", "desc"), limit(60)),
-        (snap) => {
-          state.pointAwards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          renderFeed();
-          lucide.createIcons();
-        },
-        (err) => handleFirestoreError(err, "sync point feed")
-      );
-    }
-
-    // ==================== FIRESTORE WRITE OPERATIONS ====================
-    async function uploadCampusLogo(file) {
-      if (!requireSignedIn()) return;
-      try {
-        const logoDataUrl = await resizeImageToDataUrl(file, 256);
-        await setDoc(doc(db, "settings", "branding"), { logoDataUrl, updatedAt: serverTimestamp() }, { merge: true });
-        showToast("Campus Logo Saved", "Edwin J. Kiest Coatls logo synced to all devices.");
-      } catch (err) {
-        handleFirestoreError(err, "upload campus logo");
-      }
-    }
-
-    async function removeCampusLogo() {
-      if (!requireSignedIn()) return;
-      try {
-        await setDoc(doc(db, "settings", "branding"), { logoDataUrl: "", updatedAt: serverTimestamp() }, { merge: true });
-        showToast("Custom Logo Removed", "Reverted to default local/fallback crest.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "remove campus logo");
-      }
-    }
-
-    async function initializeRonClarkHouses() {
-      if (!requireSignedIn()) return;
-      const existingNames = new Set(state.houses.map(h => normalizeText(h.name)));
-      const missing = RON_CLARK_HOUSES.filter(h => !existingNames.has(normalizeText(h.name)));
-
-      if (missing.length === 0) {
-        showToast("All 8 Houses Ready", "All 8 Ron Clark Academy houses are already set up.", "info");
-        return;
-      }
-
-      try {
-        const batch = writeBatch(db);
-        missing.forEach(h => {
-          const ref = doc(collection(db, "houses"));
-          batch.set(ref, h);
-        });
-        await batch.commit();
-        showToast("8 Ron Clark Houses Added!", `Created ${missing.length} house${missing.length === 1 ? "" : "s"}.`);
-      } catch (err) {
-        handleFirestoreError(err, "initialize Ron Clark houses");
-      }
-    }
-
-    async function saveHouse({ id, name, motto, icon, color }) {
-      if (!requireSignedIn()) return false;
-      try {
-        if (id) {
-          await updateDoc(doc(db, "houses", id), {
-            name: name.trim(),
-            motto: motto.trim(),
-            icon: icon.trim() || "🏫",
-            color
-          });
-          showToast("House Updated", `${name.trim()} saved.`);
-        } else {
-          await addDoc(collection(db, "houses"), {
-            name: name.trim(),
-            motto: motto.trim(),
-            icon: icon.trim() || "🏫",
-            color,
-            logoDataUrl: "",
-            totalPoints: 0
-          });
-          showToast("House Created", `${name.trim()} added.`);
+            const barcodes = await scannerState.detector.detect(cropCanvas);
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              triggerScanFeedback(barcodes[0].rawValue);
+            }
+          } catch (_) {}
         }
-        return true;
-      } catch (err) {
-        handleFirestoreError(err, "save house");
-        return false;
-      }
-    }
-
-    async function uploadHouseLogo(houseId, file) {
-      if (!requireSignedIn()) return;
-      try {
-        const logoDataUrl = await resizeImageToDataUrl(file, 256);
-        await updateDoc(doc(db, "houses", houseId), { logoDataUrl, logoUrl: "" });
-        const house = getHouseById(houseId);
-        showToast("Logo Uploaded!", `Custom crest saved for ${house.name}.`);
-      } catch (err) {
-        handleFirestoreError(err, "upload house logo");
-      }
-    }
-
-    async function removeHouseLogo(houseId) {
-      if (!requireSignedIn()) return;
-      try {
-        await updateDoc(doc(db, "houses", houseId), { logoDataUrl: "", logoUrl: "" });
-        showToast("Logo Removed", "Reverted to house emoji icon.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "remove house logo");
-      }
-    }
-
-    async function resetHousePoints(houseId) {
-      if (!requireSignedIn()) return;
-      try {
-        await updateDoc(doc(db, "houses", houseId), { totalPoints: 0 });
-        showToast("Points Reset", "House total reset to 0.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "reset house points");
-      }
-    }
-
-    async function deleteHouse(houseId) {
-      if (!requireSignedIn()) return;
-      try {
-        await deleteDoc(doc(db, "houses", houseId));
-        showToast("House Deleted", "House removed from database.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "delete house");
-      }
-    }
-
-    async function saveStudent({ studentId, lastName, firstName, section, houseId }, originalId = null) {
-      if (!requireSignedIn()) return null;
-      const clean = {
-        studentId: studentId.trim(),
-        lastName: lastName.trim(),
-        firstName: firstName.trim(),
-        section: section.trim(),
-        houseId
+        scannerState.rafId = requestAnimationFrame(scanLoop);
       };
-      try {
-        const batch = writeBatch(db);
-        if (originalId && originalId !== clean.studentId) {
-          batch.delete(doc(db, "students", originalId));
+
+      scannerState.rafId = requestAnimationFrame(scanLoop);
+    }
+
+    async function startQuaggaEngine() {
+      if (typeof window.Quagga === "undefined") {
+        throw new Error("Quagga2 1D barcode library failed to load. Please refresh the page.");
+      }
+
+      const video = document.getElementById("scanner-video");
+      const quaggaTarget = document.getElementById("quagga-target");
+      video.classList.add("hidden");
+      quaggaTarget.classList.remove("hidden");
+      quaggaTarget.innerHTML = "";
+
+      const constraints = scannerState.selectedDeviceId
+        ? {
+            deviceId: scannerState.selectedDeviceId,
+            width: { ideal: 1920, min: 1280 },
+            height: { ideal: 1080, min: 720 }
+          }
+        : {
+            facingMode: "environment",
+            width: { ideal: 1920, min: 1280 },
+            height: { ideal: 1080, min: 720 }
+          };
+
+      await new Promise((resolve, reject) => {
+        window.Quagga.init(
+          {
+            inputStream: {
+              name: "Live",
+              type: "LiveStream",
+              target: quaggaTarget,
+              constraints,
+              area: { top: "25%", right: "8%", left: "8%", bottom: "25%" }
+            },
+            locator: {
+              patchSize: "medium",
+              halfSample: false
+            },
+            numOfWorkers: navigator.hardwareConcurrency ? Math.min(4, navigator.hardwareConcurrency) : 2,
+            frequency: 12,
+            decoder: {
+              readers: [
+                "code_128_reader",
+                "code_39_reader",
+                "code_39_vin_reader",
+                "codabar_reader",
+                "i2of5_reader",
+                "ean_reader",
+                "upc_reader"
+              ]
+            },
+            locate: true
+          },
+          (err) => {
+            if (err) reject(err);
+            else resolve();
+          }
+        );
+      });
+
+      scannerState.pendingQuaggaCode = "";
+      scannerState.pendingQuaggaTime = 0;
+
+      // Consistency check: require 2 matching normalized reads within 800ms to prevent 1D misreads
+      scannerState.quaggaDetectedHandler = (result) => {
+        const raw = result?.codeResult?.code;
+        const clean = normalizeScannedBarcode(raw);
+        if (!clean || clean.length < 3) return;
+
+        const now = Date.now();
+        if (clean === scannerState.pendingQuaggaCode && now - scannerState.pendingQuaggaTime <= 800) {
+          scannerState.pendingQuaggaCode = "";
+          scannerState.pendingQuaggaTime = 0;
+          triggerScanFeedback(clean);
+        } else {
+          scannerState.pendingQuaggaCode = clean;
+          scannerState.pendingQuaggaTime = now;
         }
-        batch.set(doc(db, "students", clean.studentId), clean);
-        await batch.commit();
-        return clean;
-      } catch (err) {
-        handleFirestoreError(err, "save student");
-        return null;
-      }
+      };
+
+      window.Quagga.onDetected(scannerState.quaggaDetectedHandler);
+      window.Quagga.start();
+
+      // Grab active track from Quagga2 for Zoom, Torch, and Camera Selection
+      const track = window.Quagga.CameraAccess?.getActiveTrack?.() || null;
+      await applyTrackCapabilities(track);
+      await populateCameraList();
     }
 
-    async function deleteStudent(studentId) {
-      if (!requireSignedIn()) return;
-      try {
-        await deleteDoc(doc(db, "students", studentId));
-        showToast("Student Removed", `Removed student ID ${studentId}.`, "info");
-      } catch (err) {
-        handleFirestoreError(err, "delete student");
-      }
-    }
-
-    async function awardPointsToStudent({ student, points, reason, note, teacherName }) {
-      if (!requireSignedIn()) return false;
-      const house = getHouseById(student.houseId);
-      if (!house.id) {
-        showToast("No House Assigned", "Assign this student to a house before awarding points.", "warning");
-        return false;
-      }
-
-      const fullName = getStudentFullName(student);
-      const cleanTeacher = teacherName.trim() || state.user?.displayName || "Staff";
-      localStorage.setItem("coatl_teacher_name", cleanTeacher);
-
-      try {
-        const batch = writeBatch(db);
-        batch.update(doc(db, "houses", house.id), {
-          totalPoints: increment(points)
-        });
-        const awardRef = doc(collection(db, "pointAwards"));
-        batch.set(awardRef, {
-          studentId: student.studentId,
-          studentName: fullName,
-          section: student.section || "",
-          houseId: house.id,
-          houseName: house.name,
-          houseColor: house.color,
-          points,
-          reason,
-          note: note.trim(),
-          awardedBy: cleanTeacher,
-          awardedByEmail: state.user?.email || "",
-          createdAt: serverTimestamp()
-        });
-        await batch.commit();
-        showToast(`+${points} Points to ${house.name}!`, `${fullName} (${reason})`);
-        return true;
-      } catch (err) {
-        handleFirestoreError(err, "award points");
-        return false;
-      }
-    }
-
-    // ==================== BARCODE SCANNING & LOOKUP ====================
-    async function startCameraScanner() {
+    async function startCameraScanner(preferredEngine = null) {
       const errorBox = document.getElementById("camera-error");
       const errorMsg = document.getElementById("camera-error-msg");
       errorBox.classList.add("hidden");
 
-      if (typeof Html5Qrcode === "undefined") {
-        errorMsg.textContent = "Barcode scanner library failed to load. Please refresh the page.";
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errorMsg.textContent = "Camera API unavailable. Make sure you are on HTTPS and using a modern browser.";
         errorBox.classList.remove("hidden");
         return;
       }
 
+      if (scannerState.running) {
+        await stopCameraScanner();
+      }
+
+      scannerState.nativeSupported = await detectNativeBarcodeSupport();
+      if (preferredEngine === "native" && scannerState.nativeSupported) {
+        scannerState.engine = "native";
+      } else if (preferredEngine === "quagga") {
+        scannerState.engine = "quagga";
+      } else {
+        scannerState.engine = scannerState.nativeSupported ? "native" : "quagga";
+      }
+
+      document.getElementById("camera-placeholder").classList.add("hidden");
+      document.getElementById("start-camera-btn").classList.add("hidden");
+      document.getElementById("stop-camera-btn").classList.remove("hidden");
+      document.getElementById("scanner-overlay").classList.remove("hidden");
+      document.getElementById("camera-controls-bar").classList.remove("hidden");
+      document.getElementById("scanner-engine-badge").textContent =
+        scannerState.engine === "native" ? "Native 1D Engine" : "Quagga2 1D Engine";
+      document.getElementById("switch-engine-btn").classList.toggle("hidden", !scannerState.nativeSupported);
+
+      scannerState.running = true;
+
       try {
-        if (!html5QrCode) {
-          html5QrCode = new Html5Qrcode("barcode-reader");
+        if (scannerState.engine === "native") {
+          await startNativeEngine();
+        } else {
+          await startQuaggaEngine();
         }
-        document.getElementById("camera-placeholder").classList.add("hidden");
-        document.getElementById("start-camera-btn").classList.add("hidden");
-        document.getElementById("stop-camera-btn").classList.remove("hidden");
-
-        const formats = [
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.QR_CODE
-        ];
-
-        await html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 12, qrbox: { width: 250, height: 130 }, formatsToSupport: formats },
-          (decodedText) => {
-            const now = Date.now();
-            if (decodedText === lastScanText && now - lastScanTime < 2200) return;
-            lastScanText = decodedText;
-            lastScanTime = now;
-            if (navigator.vibrate) navigator.vibrate(80);
-            document.getElementById("manual-id-input").value = decodedText.trim();
-            handleStudentLookup(decodedText.trim());
-          },
-          () => {}
-        );
-        isCameraRunning = true;
+        lucide.createIcons();
       } catch (err) {
-        console.error("Camera error:", err);
-        document.getElementById("camera-placeholder").classList.remove("hidden");
-        document.getElementById("start-camera-btn").classList.remove("hidden");
-        document.getElementById("stop-camera-btn").classList.add("hidden");
+        console.error("Camera scanner error:", err);
+        await stopCameraScanner();
         errorMsg.textContent = "Camera access denied or unavailable. Make sure you are on HTTPS and allowed camera permissions.";
         errorBox.classList.remove("hidden");
       }
     }
 
     async function stopCameraScanner() {
-      if (html5QrCode && isCameraRunning) {
-        try {
-          await html5QrCode.stop();
-        } catch (err) {
-          console.warn("Stop camera warning:", err);
-        }
+      scannerState.running = false;
+      if (scannerState.rafId) {
+        cancelAnimationFrame(scannerState.rafId);
+        scannerState.rafId = null;
       }
-      isCameraRunning = false;
+
+      if (scannerState.quaggaDetectedHandler && typeof window.Quagga !== "undefined") {
+        try {
+          window.Quagga.offDetected(scannerState.quaggaDetectedHandler);
+        } catch (_) {}
+        scannerState.quaggaDetectedHandler = null;
+      }
+
+      if (typeof window.Quagga !== "undefined") {
+        try {
+          await window.Quagga.stop();
+        } catch (_) {}
+      }
+
+      if (scannerState.stream) {
+        scannerState.stream.getTracks().forEach(t => t.stop());
+        scannerState.stream = null;
+      }
+      scannerState.activeTrack = null;
+      scannerState.torchOn = false;
+
+      const video = document.getElementById("scanner-video");
+      if (video) {
+        video.srcObject = null;
+        video.classList.add("hidden");
+      }
+      const quaggaTarget = document.getElementById("quagga-target");
+      if (quaggaTarget) {
+        quaggaTarget.innerHTML = "";
+        quaggaTarget.classList.add("hidden");
+      }
+
+      document.getElementById("scanner-overlay").classList.add("hidden");
+      document.getElementById("camera-controls-bar").classList.add("hidden");
       document.getElementById("camera-placeholder").classList.remove("hidden");
       document.getElementById("start-camera-btn").classList.remove("hidden");
       document.getElementById("stop-camera-btn").classList.add("hidden");
     }
 
     function handleStudentLookup(rawId) {
-      const id = String(rawId || "").trim();
+      const id = normalizeScannedBarcode(rawId);
       if (!id) return;
 
       const match = state.students.find(s => s.studentId.toLowerCase() === id.toLowerCase());
@@ -1682,7 +1796,7 @@
           : "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]";
       });
 
-      if (tabName !== "scan" && isCameraRunning) {
+      if (tabName !== "scan" && scannerState.running) {
         stopCameraScanner();
       }
       lucide.createIcons();
@@ -2182,43 +2296,43 @@
         if (!optionBtn) return;
         const studentId = optionBtn.dataset.studentId;
         if (studentId) {
-          selectStudentFromNameSearch(studentId);
-        }
-      });
-
-      clearNameSearchBtn.addEventListener("click", () => {
-        nameSearchInput.value = "";
-        clearNameSearchBtn.classList.add("hidden");
-        closeNameSearchDropdown();
-        nameSearchInput.focus();
-      });
-
-      document.addEventListener("click", (e) => {
-        if (!nameSearchWrapper.contains(e.target)) {
-          closeNameSearchDropdown();
-        }
-      });
-
-      // Quick test buttons
-      document.getElementById("demo-random-btn").addEventListener("click", () => {
-        if (state.students.length === 0) {
-          showToast("Roster Empty", "Add a student or try 'New / Unknown ID' to quick-register one.", "info");
-          return;
-        }
-        const s = state.students[Math.floor(Math.random() * state.students.length)];
-        document.getElementById("manual-id-input").value = s.studentId;
-        handleStudentLookup(s.studentId);
-      });
-
-      document.getElementById("demo-unknown-btn").addEventListener("click", () => {
-        const randomId = String(Math.floor(5000 + Math.random() * 4000));
-        document.getElementById("manual-id-input").value = randomId;
-        handleStudentLookup(randomId);
-      });
-
-      // Camera scanner buttons
-      document.getElementById("start-camera-btn").addEventListener("click", startCameraScanner);
+      // Camera scanner buttons & controls
+      document.getElementById("start-camera-btn").addEventListener("click", () => startCameraScanner());
       document.getElementById("stop-camera-btn").addEventListener("click", stopCameraScanner);
+
+      document.getElementById("switch-engine-btn").addEventListener("click", () => {
+        const nextEngine = scannerState.engine === "native" ? "quagga" : "native";
+        startCameraScanner(nextEngine);
+      });
+
+      document.getElementById("camera-select").addEventListener("change", (e) => {
+        scannerState.selectedDeviceId = e.target.value;
+        if (scannerState.running) {
+          startCameraScanner(scannerState.engine);
+        }
+      });
+
+      document.getElementById("camera-zoom-slider").addEventListener("input", async (e) => {
+        const val = Number(e.target.value);
+        document.getElementById("camera-zoom-value").textContent = `${val.toFixed(1)}x`;
+        if (scannerState.activeTrack) {
+          try {
+            await scannerState.activeTrack.applyConstraints({ advanced: [{ zoom: val }] });
+          } catch (_) {}
+        }
+      });
+
+      document.getElementById("camera-torch-btn").addEventListener("click", async () => {
+        if (!scannerState.activeTrack) return;
+        const nextTorch = !scannerState.torchOn;
+        try {
+          await scannerState.activeTrack.applyConstraints({ advanced: [{ torch: nextTorch }] });
+          scannerState.torchOn = nextTorch;
+          document.getElementById("camera-torch-label").textContent = nextTorch ? "Flash On" : "Flash Off";
+        } catch (_) {
+          showToast("Flash Unavailable", "Could not toggle flashlight on this camera lens.", "warning");
+        }
+      });
 
       // Clear / cancel student selection
       document.getElementById("clear-selected-student-btn").addEventListener("click", clearSelectedStudent);
