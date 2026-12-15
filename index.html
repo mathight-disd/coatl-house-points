@@ -1086,14 +1086,14 @@
     ];
 
     const RON_CLARK_HOUSES = [
-      { name: "Altruismo", color: "#1f2937", icon: "🖤", motto: "House of Givers", logoDataUrl: "", totalPoints: 0 },
-      { name: "Amistad", color: "#dc2626", icon: "❤️", motto: "House of Friendship", logoDataUrl: "", totalPoints: 0 },
-      { name: "Isibindi", color: "#16a34a", icon: "💚", motto: "House of Courage", logoDataUrl: "", totalPoints: 0 },
-      { name: "Rêveur", color: "#2563eb", icon: "💙", motto: "House of Dreamers", logoDataUrl: "", totalPoints: 0 },
-      { name: "Sollevare", color: "#eab308", icon: "💛", motto: "House of Uplifting", logoDataUrl: "", totalPoints: 0 },
-      { name: "Nukumori", color: "#9333ea", icon: "💜", motto: "House of Kindness", logoDataUrl: "", totalPoints: 0 },
-      { name: "Onraka", color: "#ea580c", icon: "🧡", motto: "House of Unity", logoDataUrl: "", totalPoints: 0 },
-      { name: "Protos", color: "#0d9488", icon: "🩵", motto: "House of Success", logoDataUrl: "", totalPoints: 0 }
+      { id: "rca-altruismo", name: "Altruismo", color: "#1f2937", icon: "🖤", motto: "House of Givers", logoDataUrl: "", totalPoints: 0 },
+      { id: "rca-amistad", name: "Amistad", color: "#dc2626", icon: "❤️", motto: "House of Friendship", logoDataUrl: "", totalPoints: 0 },
+      { id: "rca-isibindi", name: "Isibindi", color: "#16a34a", icon: "💚", motto: "House of Courage", logoDataUrl: "", totalPoints: 0 },
+      { id: "rca-reveur", name: "Rêveur", color: "#2563eb", icon: "💙", motto: "House of Dreamers", logoDataUrl: "", totalPoints: 0 },
+      { id: "rca-sollevare", name: "Sollevare", color: "#eab308", icon: "💛", motto: "House of Uplifting", logoDataUrl: "", totalPoints: 0 },
+      { id: "rca-nukumori", name: "Nukumori", color: "#9333ea", icon: "💜", motto: "House of Kindness", logoDataUrl: "", totalPoints: 0 },
+      { id: "rca-onraka", name: "Onraka", color: "#ea580c", icon: "🧡", motto: "House of Unity", logoDataUrl: "", totalPoints: 0 },
+      { id: "rca-protos", name: "Protos", color: "#0d9488", icon: "🩵", motto: "House of Success", logoDataUrl: "", totalPoints: 0 }
     ];
 
     // ==================== APPLICATION STATE ====================
@@ -1153,24 +1153,1650 @@
       wheelAngle: 0,
       spinStartAngle: 0,
       spinTargetAngle: 0,
-      spinDuration: 4.0, // ~3.8-4.0s spin + dive behind
+      spinDuration: 4.0,
       burstDuration: 1.15,
       winnerHouse: null,
       winnerIndex: -1,
       lastTickSlice: -1,
       swellPlayed: false,
       roarPlayed: false,
-      houseImages: new Map(), // houseId -> HTMLImageElement
+      houseImages: new Map(),
       shards: [],
       particles: [],
       confetti: [],
       shockwaves: [],
       speedLines: [],
       stars: [],
-      coatlTrail: [],
-      coatlPos: { x: 0, y: 0, z: 1, angle: 0, scale: 1 }
+      coatlTrail: []
     };
-// ... existing code ... -->
+
+    // ==================== UTILITY HELPERS ====================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function normalizeText(str) {
+      return String(str ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+    }
+
+    function getStudentFullName(student) {
+      if (!student) return "Unknown Student";
+      const first = (student.firstName || "").trim();
+      const last = (student.lastName || "").trim();
+      if (first || last) return `${first} ${last}`.trim();
+      return student.name || `ID ${student.studentId || ""}`;
+    }
+
+    function getHouseById(houseId) {
+      return state.houses.find(h => h.id === houseId) || null;
+    }
+
+    function getWheelHouses() {
+      return state.houses.length > 0 ? state.houses : RON_CLARK_HOUSES;
+    }
+
+    function formatRelativeTime(ts) {
+      if (!ts) return "Just now";
+      const date = typeof ts.toDate === "function" ? ts.toDate() : new Date(ts);
+      const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+      if (diffSec < 10) return "Just now";
+      if (diffSec < 60) return `${diffSec}s ago`;
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr}h ago`;
+      return date.toLocaleDateString();
+    }
+
+    function renderHouseLogoMarkup(house, imgClasses = "w-9 h-9", emojiClasses = "text-2xl") {
+      if (house && house.logoDataUrl) {
+        return `<img src="${house.logoDataUrl}" alt="${escapeHtml(house.name)} crest" class="${imgClasses} object-contain rounded-lg" />`;
+      }
+      const icon = house && house.icon ? escapeHtml(house.icon) : "🏫";
+      return `<span class="${emojiClasses} leading-none select-none">${icon}</span>`;
+    }
+
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const styles = {
+        success: "bg-emerald-600 text-white",
+        error: "bg-[#C42126] text-white",
+        info: "bg-[#12234B] text-white",
+        warning: "bg-amber-500 text-white"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-bold flex items-center gap-2.5 pop-in ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = "opacity 0.25s ease, transform 0.25s ease";
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(-6px)";
+        setTimeout(() => toast.remove(), 260);
+      }, 3400);
+    }
+
+    function showStatusErrorBanner(title, err) {
+      const code = err?.code || "";
+      const rawMsg = err?.message || String(err || "");
+      let hint = rawMsg;
+      const actionsEl = document.getElementById("status-error-actions");
+      actionsEl.classList.add("hidden");
+
+      if (code === "auth/unauthorized-domain") {
+        const host = window.location.hostname || window.location.origin;
+        hint = `This address (${host}) is not listed in Firebase Console → Authentication → Settings → Authorized domains. Copy your domain below and add it in Firebase (without https://).`;
+        document.getElementById("copy-auth-domain-label").textContent = `Copy "${host}"`;
+        actionsEl.classList.remove("hidden");
+      } else if (code === "permission-denied") {
+        hint = `Your Firestore Security Rules rejected this write. Make sure you are signed in with an authorized school email domain. (${rawMsg})`;
+      } else if (code === "auth/popup-blocked") {
+        hint = "Your browser blocked the Google Sign-In pop-up. Allow pop-ups for this site or try again to use redirect sign-in.";
+      }
+
+      document.getElementById("status-error-title").textContent = title;
+      document.getElementById("status-error-code").textContent = code || "error";
+      document.getElementById("status-error-hint").textContent = hint;
+      document.getElementById("status-error-banner").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function hideStatusErrorBanner() {
+      document.getElementById("status-error-banner").classList.add("hidden");
+    }
+
+    function requireSignedInStaff(actionLabel = "make changes") {
+      if (!state.user) {
+        showToast(`Please Sign in with Google to ${actionLabel}.`, "warning");
+        return false;
+      }
+      return true;
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById("confirm-modal-title").textContent = title;
+      document.getElementById("confirm-modal-msg").textContent = message;
+      state.confirmCallback = onConfirm;
+      document.getElementById("confirm-modal").classList.remove("hidden");
+    }
+
+    function closeConfirmModal() {
+      state.confirmCallback = null;
+      document.getElementById("confirm-modal").classList.add("hidden");
+    }
+
+    // ==================== IMAGE RESIZING FOR FIRESTORE (256x256) ====================
+    function resizeImageFileToDataUrl(file, maxSize = 256) {
+      return new Promise((resolve, reject) => {
+        if (!file) return reject(new Error("No file selected."));
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Invalid image format."));
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            let { width, height } = img;
+            if (width > height) {
+              if (width > maxSize) {
+                height = Math.round((height * maxSize) / width);
+                width = maxSize;
+              }
+            } else {
+              if (height > maxSize) {
+                width = Math.round((width * maxSize) / height);
+                height = maxSize;
+              }
+            }
+            canvas.width = Math.max(1, width);
+            canvas.height = Math.max(1, height);
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            // Keep transparency with PNG; fall back to JPEG if very large
+            let dataUrl = canvas.toDataURL("image/png");
+            if (dataUrl.length > 260000) {
+              dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+            }
+            resolve(dataUrl);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ==================== CAMPUS BRANDING RENDERER ====================
+    function renderCampusLogoInto(containerEl) {
+      if (!containerEl) return;
+      containerEl.innerHTML = "";
+      const img = document.createElement("img");
+      img.alt = "Edwin J. Kiest Coatls Campus Logo";
+      img.className = "w-full h-full object-contain rounded-full";
+      img.src = state.campusLogoDataUrl || LOCAL_CAMPUS_LOGO_PATH;
+      img.addEventListener("error", () => {
+        containerEl.innerHTML = FALLBACK_COATL_SVG;
+      });
+      containerEl.appendChild(img);
+    }
+
+    function renderAllCampusLogos() {
+      renderCampusLogoInto(document.getElementById("header-campus-logo"));
+      renderCampusLogoInto(document.getElementById("tv-campus-logo"));
+      renderCampusLogoInto(document.getElementById("settings-campus-logo-preview"));
+
+      const favicon = document.getElementById("dynamic-favicon");
+      if (favicon) {
+        favicon.href = state.campusLogoDataUrl || DEFAULT_FAVICON_URL;
+      }
+
+      const removeBtn = document.getElementById("remove-campus-logo-btn");
+      if (removeBtn) {
+        removeBtn.classList.toggle("hidden", !state.campusLogoDataUrl);
+      }
+    }
+
+    // ==================== AUTHENTICATION ====================
+    async function handleGoogleSignIn() {
+      hideStatusErrorBanner();
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+          } catch (redirErr) {
+            showStatusErrorBanner("Google Sign-In failed", redirErr);
+          }
+        } else if (err?.code !== "auth/popup-closed-by-user") {
+          showStatusErrorBanner("Google Sign-In failed", err);
+        }
+      }
+    }
+
+    async function handleGoogleSignOut() {
+      try {
+        await signOut(auth);
+        showToast("Signed out.", "info");
+      } catch (err) {
+        showStatusErrorBanner("Could not sign out", err);
+      }
+    }
+
+    function updateAuthUI(user) {
+      state.user = user;
+      const signInBtn = document.getElementById("google-signin-btn");
+      const userPill = document.getElementById("user-profile-pill");
+      const viewOnlyBanner = document.getElementById("view-only-banner");
+      const authBadge = document.getElementById("auth-status-badge");
+      const teacherInput = document.getElementById("teacher-name-input");
+
+      if (user) {
+        signInBtn.classList.add("hidden");
+        userPill.classList.remove("hidden");
+        userPill.classList.add("flex");
+        viewOnlyBanner.classList.add("hidden");
+
+        document.getElementById("header-user-name").textContent = user.displayName || "Staff Member";
+        document.getElementById("header-user-email").textContent = user.email || "";
+        authBadge.textContent = "Staff Signed In";
+        authBadge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-200 border border-emerald-400/30";
+
+        const savedTeacher = localStorage.getItem("coatl_teacher_name");
+        if (!teacherInput.value.trim()) {
+          teacherInput.value = savedTeacher || user.displayName || user.email || "";
+        }
+      } else {
+        signInBtn.classList.remove("hidden");
+        userPill.classList.add("hidden");
+        userPill.classList.remove("flex");
+        viewOnlyBanner.classList.remove("hidden");
+
+        authBadge.textContent = "View-Only";
+        authBadge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15";
+      }
+
+      updateSeedBannerVisibility();
+    }
+
+    function updateSeedBannerVisibility() {
+      const banner = document.getElementById("seed-rca-banner");
+      if (!banner) return;
+      const shouldShow = Boolean(state.user && state.houses.length === 0);
+      banner.classList.toggle("hidden", !shouldShow);
+    }
+
+    // ==================== FIRESTORE REAL-TIME SUBSCRIPTIONS ====================
+    function setSyncStatus(connected, label) {
+      const dot = document.getElementById("sync-dot");
+      const text = document.getElementById("sync-status");
+      if (connected) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        text.textContent = label || "Live Sync";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-rose-400";
+        text.textContent = label || "Offline";
+      }
+    }
+
+    function initFirestoreListeners() {
+      // 1. Campus Branding Settings
+      onSnapshot(
+        doc(db, "settings", "branding"),
+        snap => {
+          state.campusLogoDataUrl = snap.exists() ? (snap.data().campusLogoDataUrl || "") : "";
+          renderAllCampusLogos();
+        },
+        err => console.warn("Branding listener error:", err)
+      );
+
+      // 2. Houses Collection
+      onSnapshot(
+        collection(db, "houses"),
+        snap => {
+          setSyncStatus(true, "Live Sync");
+          state.houses = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+          preloadWheelHouseImages();
+          updateSeedBannerVisibility();
+          populateHouseDropdowns();
+          renderLeaderboard();
+          renderHouseSettingsGrid();
+          renderStudentRoster();
+          if (state.selectedStudent) {
+            selectStudentForAward(state.selectedStudent);
+          }
+          if (wheelState.open) {
+            renderWheelBalanceInfo();
+          }
+        },
+        err => {
+          setSyncStatus(false, "Sync Error");
+          showStatusErrorBanner("Could not sync houses", err);
+        }
+      );
+
+      // 3. Students Collection
+      onSnapshot(
+        collection(db, "students"),
+        snap => {
+          state.students = snap.docs
+            .map(d => ({ id: d.id, studentId: d.data().studentId || d.id, ...d.data() }))
+            .sort((a, b) => {
+              const lastCmp = (a.lastName || "").localeCompare(b.lastName || "");
+              if (lastCmp !== 0) return lastCmp;
+              return (a.firstName || "").localeCompare(b.firstName || "");
+            });
+          populateSectionFilter();
+          renderStudentRoster();
+          if (wheelState.open) {
+            renderWheelBalanceInfo();
+          }
+        },
+        err => showStatusErrorBanner("Could not sync students", err)
+      );
+
+      // 4. Point Awards Feed
+      const awardsQuery = query(collection(db, "pointAwards"), orderBy("createdAt", "desc"), limit(60));
+      onSnapshot(
+        awardsQuery,
+        snap => {
+          state.pointAwards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderPointsFeed();
+        },
+        err => showStatusErrorBanner("Could not sync recent point awards", err)
+      );
+    }
+
+    // ==================== NAVIGATION & DISPLAY MODE ====================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-view").forEach(sec => sec.classList.add("hidden"));
+      const target = document.getElementById(`view-${tabName}`);
+      if (target) target.classList.remove("hidden");
+
+      // Desktop tabs
+      document.querySelectorAll(".nav-tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-bold flex items-center gap-1.5 transition-all bg-[#C42126] text-white shadow-sm"
+          : "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-200 hover:text-white hover:bg-white/10";
+      });
+
+      // Mobile tabs
+      document.querySelectorAll(".mobile-tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[#C42126] font-bold text-[11px]"
+          : "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]";
+      });
+
+      if (tabName !== "scan" && scannerState.running) {
+        stopCameraScanner();
+      }
+      lucide.createIcons();
+    }
+
+    function setDisplayMode(enabled) {
+      state.displayMode = enabled;
+      document.body.classList.toggle("display-mode", enabled);
+      document.getElementById("main-header").classList.toggle("hidden", enabled);
+      document.getElementById("mobile-bottom-nav").classList.toggle("hidden", enabled);
+      document.getElementById("view-only-banner").classList.toggle("hidden", enabled || Boolean(state.user));
+      document.getElementById("leaderboard-controls").classList.toggle("hidden", enabled);
+
+      const tvHeader = document.getElementById("display-mode-header");
+      tvHeader.classList.toggle("hidden", !enabled);
+      tvHeader.classList.toggle("flex", enabled);
+
+      const feedCard = document.getElementById("feed-card");
+      const feedHeader = document.getElementById("feed-header");
+      if (enabled) {
+        switchTab("leaderboard");
+        feedCard.className = "lg:col-span-4 bg-white/10 backdrop-blur-md rounded-2xl border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[78vh] text-white";
+        feedHeader.className = "p-4 sm:p-5 border-b border-white/15 space-y-3";
+      } else {
+        feedCard.className = "lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[720px]";
+        feedHeader.className = "p-4 sm:p-5 border-b border-slate-100 space-y-3";
+      }
+
+      renderLeaderboard();
+      renderPointsFeed();
+      lucide.createIcons();
+    }
+
+    // ==================== STUDENT LOOKUP & NAME AUTOCOMPLETE ====================
+    function normalizeScannedId(raw) {
+      let clean = String(raw || "").trim();
+      // Strip Code 39 start/stop asterisks if present
+      if (clean.startsWith("*") && clean.endsWith("*") && clean.length > 2) {
+        clean = clean.slice(1, -1).trim();
+      }
+      return clean;
+    }
+
+    function lookupStudentById(rawId) {
+      const id = normalizeScannedId(rawId);
+      if (!id) return;
+
+      const found = state.students.find(s => String(s.studentId).toLowerCase() === id.toLowerCase());
+      if (found) {
+        selectStudentForAward(found);
+      } else {
+        showQuickRegisterForId(id);
+      }
+    }
+
+    function clearSelectedStudent() {
+      state.selectedStudent = null;
+      document.getElementById("award-card").classList.add("hidden");
+      document.getElementById("quick-register-card").classList.add("hidden");
+      document.getElementById("scan-empty-state").classList.remove("hidden");
+    }
+
+    function showQuickRegisterForId(studentId) {
+      state.selectedStudent = null;
+      document.getElementById("scan-empty-state").classList.add("hidden");
+      document.getElementById("award-card").classList.add("hidden");
+      document.getElementById("quick-register-card").classList.remove("hidden");
+
+      document.getElementById("qr-student-id").value = studentId;
+      document.getElementById("qr-student-first-name").value = "";
+      document.getElementById("qr-student-last-name").value = "";
+      document.getElementById("qr-student-section").value = "";
+      document.getElementById("qr-student-first-name").focus();
+      lucide.createIcons();
+    }
+
+    function selectStudentForAward(student) {
+      state.selectedStudent = student;
+      const house = getHouseById(student.houseId);
+
+      document.getElementById("scan-empty-state").classList.add("hidden");
+      document.getElementById("quick-register-card").classList.add("hidden");
+      document.getElementById("award-card").classList.remove("hidden");
+
+      const banner = document.getElementById("selected-student-banner");
+      banner.style.background = house
+        ? `linear-gradient(135deg, ${house.color} 0%, #12234B 100%)`
+        : "linear-gradient(135deg, #12234B 0%, #00A8C6 100%)";
+
+      document.getElementById("selected-student-crest").innerHTML = renderHouseLogoMarkup(house, "w-12 h-12", "text-3xl");
+      document.getElementById("selected-student-name").textContent = getStudentFullName(student);
+      document.getElementById("selected-student-id-badge").textContent = `ID: ${student.studentId}`;
+      document.getElementById("selected-student-section-badge").textContent = `Sec: ${student.section || "—"}`;
+      document.getElementById("selected-student-house-name").textContent = house ? house.name : "Unassigned House";
+      document.getElementById("selected-student-house-motto").textContent = house?.motto ? `• ${house.motto}` : "";
+
+      updateSubmitAwardButtonLabel();
+      lucide.createIcons();
+    }
+
+    function updateSubmitAwardButtonLabel() {
+      const pts = Math.max(1, parseInt(document.getElementById("custom-points-input").value, 10) || state.selectedPoints || 1);
+      state.selectedPoints = pts;
+      const studentName = state.selectedStudent ? getStudentFullName(state.selectedStudent) : "";
+      document.getElementById("submit-award-label").textContent = studentName
+        ? `Award +${pts} Point${pts === 1 ? "" : "s"} to ${studentName}`
+        : `Award +${pts} Point${pts === 1 ? "" : "s"}`;
+    }
+
+    function renderReasonChips() {
+      const container = document.getElementById("reason-chips");
+      container.innerHTML = "";
+      REASONS.forEach(r => {
+        const active = state.selectedReason === r.label;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = active
+          ? "px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#00A8C6] bg-[#00A8C6]/10 text-[#12234B] transition-all flex items-center gap-1.5"
+          : "px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-all flex items-center gap-1.5";
+        btn.innerHTML = `<span>${r.icon}</span><span>${escapeHtml(r.label)}</span>`;
+        btn.addEventListener("click", () => {
+          state.selectedReason = r.label;
+          renderReasonChips();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    // Live Name Search Autocomplete
+    function closeNameSearchDropdown() {
+      document.getElementById("student-name-dropdown").classList.add("hidden");
+      state.nameSearchActiveIndex = -1;
+    }
+
+    function renderNameSearchDropdown(queryText) {
+      const dropdown = document.getElementById("student-name-dropdown");
+      const clearBtn = document.getElementById("clear-name-search-btn");
+      const q = normalizeText(queryText);
+
+      clearBtn.classList.toggle("hidden", !queryText);
+
+      if (!q) {
+        state.nameSearchMatches = [];
+        closeNameSearchDropdown();
+        return;
+      }
+
+      const matches = state.students
+        .filter(s => {
+          const first = normalizeText(s.firstName);
+          const last = normalizeText(s.lastName);
+          const full = `${first} ${last}`.trim();
+          const rev = `${last}, ${first}`.trim();
+          const id = normalizeText(s.studentId);
+          const sec = normalizeText(s.section);
+          return (
+            first.includes(q) ||
+            last.includes(q) ||
+            full.includes(q) ||
+            rev.includes(q) ||
+            id.includes(q) ||
+            sec.includes(q)
+          );
+        })
+        .slice(0, 12);
+
+      state.nameSearchMatches = matches;
+      state.nameSearchActiveIndex = matches.length > 0 ? 0 : -1;
+
+      if (matches.length === 0) {
+        dropdown.innerHTML = `<div class="p-4 text-center text-xs text-slate-500">No students match "${escapeHtml(queryText)}".</div>`;
+        dropdown.classList.remove("hidden");
+        return;
+      }
+
+      dropdown.innerHTML = "";
+      matches.forEach((student, idx) => {
+        const house = getHouseById(student.houseId);
+        const item = document.createElement("button");
+        item.type = "button";
+        item.setAttribute("role", "option");
+        item.dataset.idx = String(idx);
+        item.className = `w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors ${
+          idx === state.nameSearchActiveIndex ? "bg-[#00A8C6]/10" : "hover:bg-slate-50"
+        }`;
+        item.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center shrink-0 p-1">
+              ${renderHouseLogoMarkup(house, "w-7 h-7", "text-lg")}
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(getStudentFullName(student))}</p>
+              <p class="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                <span>ID: ${escapeHtml(student.studentId)}</span>
+                <span>•</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(student.section || "—")}</span>
+              </p>
+            </div>
+          </div>
+          ${house ? `<span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:${escapeHtml(house.color)}">${escapeHtml(house.name)}</span>` : ""}
+        `;
+        item.addEventListener("mousedown", e => {
+          e.preventDefault();
+          pickStudentFromNameSearch(student);
+        });
+        dropdown.appendChild(item);
+      });
+
+      dropdown.classList.remove("hidden");
+    }
+
+    function highlightNameSearchOption(newIndex) {
+      const dropdown = document.getElementById("student-name-dropdown");
+      const items = dropdown.querySelectorAll('[role="option"]');
+      if (items.length === 0) return;
+      state.nameSearchActiveIndex = (newIndex + items.length) % items.length;
+      items.forEach((el, idx) => {
+        el.classList.toggle("bg-[#00A8C6]/10", idx === state.nameSearchActiveIndex);
+        if (idx === state.nameSearchActiveIndex) {
+          el.scrollIntoView({ block: "nearest" });
+        }
+      });
+    }
+
+    function pickStudentFromNameSearch(student) {
+      document.getElementById("student-name-search-input").value = getStudentFullName(student);
+      document.getElementById("clear-name-search-btn").classList.remove("hidden");
+      closeNameSearchDropdown();
+      selectStudentForAward(student);
+    }
+
+    // ==================== DUAL-ENGINE 1D BADGE BARCODE SCANNER ====================
+    function playScanBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1180, ctx.currentTime);
+        osc.frequency.setValueAtTime(1560, ctx.currentTime + 0.06);
+        gain.gain.setValueAtTime(0.14, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.17);
+      } catch (_) {}
+    }
+
+    function flashReticleLocked() {
+      const reticle = document.getElementById("scanner-reticle");
+      if (!reticle) return;
+      reticle.classList.add("reticle-locked");
+      setTimeout(() => reticle.classList.remove("reticle-locked"), 550);
+    }
+
+    function handleDecodedBarcode(rawCode) {
+      const clean = normalizeScannedId(rawCode);
+      if (!clean) return;
+
+      const now = Date.now();
+      if (clean === scannerState.lastScanText && now - scannerState.lastScanTime < 2200) {
+        return;
+      }
+      scannerState.lastScanText = clean;
+      scannerState.lastScanTime = now;
+
+      playScanBeep();
+      flashReticleLocked();
+
+      const pill = document.getElementById("last-scan-pill");
+      document.getElementById("last-scan-value").textContent = clean;
+      pill.classList.remove("hidden");
+      pill.classList.add("flex");
+
+      document.getElementById("manual-id-input").value = clean;
+      lookupStudentById(clean);
+    }
+
+    async function detectNativeBarcodeSupport() {
+      if (!("BarcodeDetector" in window)) return false;
+      try {
+        const formats = await window.BarcodeDetector.getSupportedFormats();
+        return formats.some(f => ["code_128", "code_39", "codabar", "itf", "ean_13", "upc_a"].includes(f));
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function populateCameraList() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cameras = devices.filter(d => d.kind === "videoinput");
+        const select = document.getElementById("camera-select");
+        const wrap = document.getElementById("camera-select-wrap");
+
+        if (cameras.length <= 1) {
+          wrap.classList.add("hidden");
+          return;
+        }
+
+        select.innerHTML = "";
+        cameras.forEach((cam, idx) => {
+          const opt = document.createElement("option");
+          opt.value = cam.deviceId;
+          opt.textContent = cam.label || `Camera ${idx + 1}`;
+          if (cam.deviceId === scannerState.selectedDeviceId) opt.selected = true;
+          select.appendChild(opt);
+        });
+        wrap.classList.remove("hidden");
+      } catch (_) {}
+    }
+
+    function applyCameraCapabilities(track) {
+      scannerState.activeTrack = track;
+      const torchBtn = document.getElementById("camera-torch-btn");
+      const zoomWrap = document.getElementById("camera-zoom-wrap");
+      const zoomSlider = document.getElementById("camera-zoom-slider");
+      const zoomVal = document.getElementById("camera-zoom-value");
+
+      if (!track || typeof track.getCapabilities !== "function") {
+        torchBtn.classList.add("hidden");
+        zoomWrap.classList.add("hidden");
+        return;
+      }
+
+      const caps = track.getCapabilities();
+      // Torch
+      if (caps.torch) {
+        torchBtn.classList.remove("hidden");
+        scannerState.torchOn = false;
+        document.getElementById("camera-torch-label").textContent = "Flash Off";
+      } else {
+        torchBtn.classList.add("hidden");
+      }
+
+      // Zoom (default ~1.6x for small 1D badges if supported)
+      if (caps.zoom) {
+        const minZ = caps.zoom.min || 1;
+        const maxZ = Math.min(caps.zoom.max || 3, 4);
+        const defaultZ = Math.min(maxZ, Math.max(minZ, 1.6));
+        zoomSlider.min = String(minZ);
+        zoomSlider.max = String(maxZ);
+        zoomSlider.step = String(caps.zoom.step || 0.1);
+        zoomSlider.value = String(defaultZ);
+        zoomVal.textContent = `${defaultZ.toFixed(1)}x`;
+        zoomWrap.classList.remove("hidden");
+        track.applyConstraints({ advanced: [{ zoom: defaultZ }] }).catch(() => {});
+      } else {
+        zoomWrap.classList.add("hidden");
+      }
+    }
+
+    async function startCameraScanner(preferredEngine = null) {
+      await stopCameraScanner();
+
+      const errBox = document.getElementById("camera-error");
+      const errMsg = document.getElementById("camera-error-msg");
+      errBox.classList.add("hidden");
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errMsg.textContent = "Camera access requires HTTPS and a modern browser. Use USB Scanner / Manual ID or Name Search instead.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      scannerState.nativeSupported = await detectNativeBarcodeSupport();
+      if (preferredEngine) {
+        scannerState.engine = preferredEngine;
+      } else {
+        scannerState.engine = scannerState.nativeSupported ? "native" : "quagga";
+      }
+
+      document.getElementById("camera-placeholder").classList.add("hidden");
+      document.getElementById("scanner-overlay").classList.remove("hidden");
+      document.getElementById("start-camera-btn").classList.add("hidden");
+      document.getElementById("stop-camera-btn").classList.remove("hidden");
+      document.getElementById("camera-controls-bar").classList.remove("hidden");
+
+      document.getElementById("scanner-engine-badge").textContent =
+        scannerState.engine === "native" ? "Native 1D Engine" : "Quagga2 1D Engine";
+      document.getElementById("switch-engine-btn").classList.toggle("hidden", !scannerState.nativeSupported);
+
+      try {
+        if (scannerState.engine === "native") {
+          await startNativeBarcodeEngine();
+        } else {
+          await startQuaggaEngine();
+        }
+        scannerState.running = true;
+        await populateCameraList();
+      } catch (err) {
+        console.error("Camera start error:", err);
+        await stopCameraScanner();
+        errMsg.textContent = err?.message || "Unable to open camera. Check browser permissions.";
+        errBox.classList.remove("hidden");
+      }
+    }
+
+    async function startNativeBarcodeEngine() {
+      const video = document.getElementById("scanner-video");
+      const quaggaTarget = document.getElementById("quagga-target");
+      quaggaTarget.classList.add("hidden");
+      video.classList.remove("hidden");
+
+      const videoConstraints = {
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        facingMode: scannerState.selectedDeviceId ? undefined : { ideal: "environment" },
+        deviceId: scannerState.selectedDeviceId ? { exact: scannerState.selectedDeviceId } : undefined
+      };
+
+      const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      scannerState.stream = stream;
+      video.srcObject = stream;
+      await video.play();
+
+      const track = stream.getVideoTracks()[0];
+      if (track) {
+        scannerState.selectedDeviceId = track.getSettings()?.deviceId || scannerState.selectedDeviceId;
+        applyCameraCapabilities(track);
+      }
+
+      scannerState.detector = new window.BarcodeDetector({
+        formats: ["code_128", "code_39", "codabar", "itf", "ean_13", "upc_a", "qr_code"]
+      });
+
+      const cropCanvas = document.getElementById("scanner-crop-canvas");
+      const cropCtx = cropCanvas.getContext("2d");
+
+      const scanLoop = async (ts) => {
+        if (!scannerState.stream) return;
+        if (ts - scannerState.lastFrameTime >= 110 && video.readyState >= 2) {
+          scannerState.lastFrameTime = ts;
+          try {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            if (vw > 0 && vh > 0) {
+              // Crop center horizontal 1D band for fast, crisp linear barcode reads
+              const cw = Math.floor(vw * 0.88);
+              const ch = Math.floor(vh * 0.44);
+              const sx = Math.floor((vw - cw) / 2);
+              const sy = Math.floor((vh - ch) / 2);
+              cropCanvas.width = cw;
+              cropCanvas.height = ch;
+              cropCtx.drawImage(video, sx, sy, cw, ch, 0, 0, cw, ch);
+
+              const results = await scannerState.detector.detect(cropCanvas);
+              if (results && results.length > 0 && results[0].rawValue) {
+                handleDecodedBarcode(results[0].rawValue);
+              }
+            }
+          } catch (_) {}
+        }
+        scannerState.rafId = requestAnimationFrame(scanLoop);
+      };
+      scannerState.rafId = requestAnimationFrame(scanLoop);
+    }
+
+    function startQuaggaEngine() {
+      return new Promise((resolve, reject) => {
+        if (typeof window.Quagga === "undefined") {
+          return reject(new Error("Quagga2 barcode library failed to load."));
+        }
+        const video = document.getElementById("scanner-video");
+        const quaggaTarget = document.getElementById("quagga-target");
+        video.classList.add("hidden");
+        quaggaTarget.classList.remove("hidden");
+        quaggaTarget.innerHTML = "";
+
+        const constraints = {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: scannerState.selectedDeviceId ? undefined : "environment",
+          deviceId: scannerState.selectedDeviceId ? { exact: scannerState.selectedDeviceId } : undefined
+        };
+
+        window.Quagga.init(
+          {
+            inputStream: {
+              name: "Live",
+              type: "LiveStream",
+              target: quaggaTarget,
+              constraints,
+              area: { top: "28%", right: "6%", left: "6%", bottom: "28%" }
+            },
+            locator: {
+              patchSize: "medium",
+              halfSample: false
+            },
+            numOfWorkers: Math.min(4, navigator.hardwareConcurrency || 2),
+            frequency: 10,
+            decoder: {
+              readers: ["code_128_reader", "code_39_reader", "codabar_reader", "i2of5_reader", "ean_reader"]
+            },
+            locate: true
+          },
+          err => {
+            if (err) return reject(err);
+            window.Quagga.start();
+            const track = window.Quagga.CameraAccess?.getActiveTrack?.();
+            if (track) {
+              scannerState.selectedDeviceId = track.getSettings()?.deviceId || scannerState.selectedDeviceId;
+              applyCameraCapabilities(track);
+            }
+
+            scannerState.quaggaDetectedHandler = result => {
+              const code = result?.codeResult?.code;
+              if (!code) return;
+              // Require 2 matching reads within 700ms to prevent false 1D reads
+              const now = Date.now();
+              if (code === scannerState.pendingQuaggaCode && now - scannerState.pendingQuaggaTime < 700) {
+                scannerState.pendingQuaggaCode = "";
+                handleDecodedBarcode(code);
+              } else {
+                scannerState.pendingQuaggaCode = code;
+                scannerState.pendingQuaggaTime = now;
+              }
+            };
+            window.Quagga.onDetected(scannerState.quaggaDetectedHandler);
+            resolve();
+          }
+        );
+      });
+    }
+
+    async function stopCameraScanner() {
+      scannerState.running = false;
+      if (scannerState.rafId) {
+        cancelAnimationFrame(scannerState.rafId);
+        scannerState.rafId = null;
+      }
+      if (scannerState.stream) {
+        scannerState.stream.getTracks().forEach(t => t.stop());
+        scannerState.stream = null;
+      }
+      if (typeof window.Quagga !== "undefined") {
+        try {
+          if (scannerState.quaggaDetectedHandler) {
+            window.Quagga.offDetected(scannerState.quaggaDetectedHandler);
+            scannerState.quaggaDetectedHandler = null;
+          }
+          window.Quagga.stop();
+        } catch (_) {}
+      }
+      scannerState.activeTrack = null;
+      scannerState.torchOn = false;
+
+      const video = document.getElementById("scanner-video");
+      video.srcObject = null;
+      video.classList.add("hidden");
+      document.getElementById("quagga-target").classList.add("hidden");
+      document.getElementById("scanner-overlay").classList.add("hidden");
+      document.getElementById("camera-placeholder").classList.remove("hidden");
+      document.getElementById("start-camera-btn").classList.remove("hidden");
+      document.getElementById("stop-camera-btn").classList.add("hidden");
+      document.getElementById("camera-controls-bar").classList.add("hidden");
+    }
+
+    // ==================== FIRESTORE WRITE ACTIONS ====================
+    async function seedRonClarkHouses() {
+      if (!requireSignedInStaff("initialize houses")) return;
+      try {
+        const existingNames = new Set(state.houses.map(h => normalizeText(h.name)));
+        const batch = writeBatch(db);
+        let addedCount = 0;
+
+        RON_CLARK_HOUSES.forEach(h => {
+          if (!existingNames.has(normalizeText(h.name))) {
+            const ref = doc(collection(db, "houses"));
+            batch.set(ref, {
+              name: h.name,
+              color: h.color,
+              icon: h.icon,
+              motto: h.motto,
+              logoDataUrl: "",
+              totalPoints: 0,
+              createdAt: serverTimestamp()
+            });
+            addedCount++;
+          }
+        });
+
+        if (addedCount === 0) {
+          showToast("All 8 Ron Clark houses already exist!", "info");
+          return;
+        }
+        await batch.commit();
+        showToast(`Initialized ${addedCount} Ron Clark Academy house${addedCount === 1 ? "" : "s"}!`, "success");
+      } catch (err) {
+        showStatusErrorBanner("Could not initialize houses", err);
+      }
+    }
+
+    async function handleAwardPointsSubmit(e) {
+      e.preventDefault();
+      if (!requireSignedInStaff("award house points")) return;
+      if (!state.selectedStudent) return;
+
+      const house = getHouseById(state.selectedStudent.houseId);
+      if (!house) {
+        showToast("This student is not assigned to a valid house.", "error");
+        return;
+      }
+
+      const points = Math.max(1, parseInt(document.getElementById("custom-points-input").value, 10) || 1);
+      const teacherName = document.getElementById("teacher-name-input").value.trim() || state.user.displayName || state.user.email;
+      const note = document.getElementById("award-note-input").value.trim();
+
+      localStorage.setItem("coatl_teacher_name", teacherName);
+
+      const submitBtn = document.getElementById("submit-award-btn");
+      submitBtn.disabled = true;
+
+      try {
+        const batch = writeBatch(db);
+        const houseRef = doc(db, "houses", house.id);
+        const awardRef = doc(collection(db, "pointAwards"));
+
+        batch.update(houseRef, { totalPoints: increment(points) });
+        batch.set(awardRef, {
+          studentId: state.selectedStudent.studentId,
+          studentName: getStudentFullName(state.selectedStudent),
+          section: state.selectedStudent.section || "",
+          houseId: house.id,
+          houseName: house.name,
+          houseColor: house.color,
+          points,
+          reason: state.selectedReason,
+          note,
+          teacherName,
+          teacherEmail: state.user.email || "",
+          createdAt: serverTimestamp()
+        });
+
+        await batch.commit();
+        showToast(`+${points} pts awarded to ${getStudentFullName(state.selectedStudent)} (${house.name})!`, "success");
+        document.getElementById("award-note-input").value = "";
+        clearSelectedStudent();
+      } catch (err) {
+        showStatusErrorBanner("Could not award points", err);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    async function handleQuickRegisterSubmit(e) {
+      e.preventDefault();
+      if (!requireSignedInStaff("register a student")) return;
+
+      const studentId = normalizeScannedId(document.getElementById("qr-student-id").value);
+      const firstName = document.getElementById("qr-student-first-name").value.trim();
+      const lastName = document.getElementById("qr-student-last-name").value.trim();
+      const section = document.getElementById("qr-student-section").value.trim();
+      const houseId = document.getElementById("qr-student-house").value;
+
+      if (!studentId || !firstName || !lastName || !houseId) {
+        showToast("Please complete all required student fields.", "warning");
+        return;
+      }
+
+      try {
+        const studentData = {
+          studentId,
+          firstName,
+          lastName,
+          section,
+          houseId,
+          updatedAt: serverTimestamp()
+        };
+        await setDoc(doc(db, "students", studentId), studentData, { merge: true });
+        showToast(`Registered ${firstName} ${lastName}!`, "success");
+        selectStudentForAward(studentData);
+      } catch (err) {
+        showStatusErrorBanner("Could not register student", err);
+      }
+    }
+
+    // ==================== STUDENT MODAL & CSV IMPORT ====================
+    function openStudentModal(student = null) {
+      if (!requireSignedInStaff("add or edit students")) return;
+      document.getElementById("student-modal-title").textContent = student ? "Edit Student" : "Add Student";
+      document.getElementById("modal-edit-original-id").value = student ? student.studentId : "";
+      document.getElementById("modal-student-id").value = student ? student.studentId : "";
+      document.getElementById("modal-student-last-name").value = student ? (student.lastName || "") : "";
+      document.getElementById("modal-student-first-name").value = student ? (student.firstName || "") : "";
+      document.getElementById("modal-student-section").value = student ? (student.section || "") : "";
+      document.getElementById("modal-student-house").value = student ? (student.houseId || "") : (state.houses[0]?.id || "");
+      document.getElementById("student-modal").classList.remove("hidden");
+    }
+
+    function closeStudentModal() {
+      document.getElementById("student-modal").classList.add("hidden");
+    }
+
+    async function handleStudentModalSubmit(e) {
+      e.preventDefault();
+      if (!requireSignedInStaff("save student")) return;
+
+      const originalId = document.getElementById("modal-edit-original-id").value.trim();
+      const studentId = normalizeScannedId(document.getElementById("modal-student-id").value);
+      const lastName = document.getElementById("modal-student-last-name").value.trim();
+      const firstName = document.getElementById("modal-student-first-name").value.trim();
+      const section = document.getElementById("modal-student-section").value.trim();
+      const houseId = document.getElementById("modal-student-house").value;
+
+      if (!studentId || !lastName || !firstName || !houseId) return;
+
+      try {
+        if (originalId && originalId !== studentId) {
+          await deleteDoc(doc(db, "students", originalId));
+        }
+        await setDoc(doc(db, "students", studentId), {
+          studentId,
+          lastName,
+          firstName,
+          section,
+          houseId,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast(`Saved ${firstName} ${lastName}.`, "success");
+        closeStudentModal();
+      } catch (err) {
+        showStatusErrorBanner("Could not save student", err);
+      }
+    }
+
+    async function handleBulkCsvImport() {
+      if (!requireSignedInStaff("import students")) return;
+      const raw = document.getElementById("csv-textarea").value.trim();
+      if (!raw) {
+        showToast("Paste CSV rows or upload a CSV file first.", "warning");
+        return;
+      }
+      if (state.houses.length === 0) {
+        showToast("Initialize your houses first before importing students.", "warning");
+        return;
+      }
+
+      const houseLookup = new Map();
+      state.houses.forEach(h => houseLookup.set(normalizeText(h.name), h.id));
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const toWrite = [];
+      let skipped = 0;
+
+      lines.forEach((line, idx) => {
+        const parts = line.split(",").map(p => p.trim().replace(/^"|"$/g, ""));
+        if (parts.length < 5) {
+          skipped++;
+          return;
+        }
+        const [studentId, lastName, firstName, section, houseName] = parts;
+        if (idx === 0 && normalizeText(studentId).includes("studentid")) return;
+        const houseId = houseLookup.get(normalizeText(houseName));
+        if (!studentId || !houseId) {
+          skipped++;
+          return;
+        }
+        toWrite.push({ studentId: normalizeScannedId(studentId), lastName, firstName, section, houseId });
+      });
+
+      if (toWrite.length === 0) {
+        showToast("No valid rows found. Check house names and format: StudentID, LastName, FirstName, Section, House", "error");
+        return;
+      }
+
+      try {
+        // Firestore batch limit is 500 writes per batch
+        for (let i = 0; i < toWrite.length; i += 450) {
+          const chunk = toWrite.slice(i, i + 450);
+          const batch = writeBatch(db);
+          chunk.forEach(s => {
+            batch.set(doc(db, "students", s.studentId), {
+              ...s,
+              updatedAt: serverTimestamp()
+            }, { merge: true });
+          });
+          await batch.commit();
+        }
+        document.getElementById("csv-textarea").value = "";
+        showToast(`Imported ${toWrite.length} student${toWrite.length === 1 ? "" : "s"}${skipped ? ` (${skipped} skipped)` : ""}!`, "success");
+      } catch (err) {
+        showStatusErrorBanner("CSV Import failed", err);
+      }
+    }
+
+    function downloadCsvTemplate() {
+      const sample = [
+        "StudentID,LastName,FirstName,Section,House",
+        "1001,Lin,Maya,6A,Altruismo",
+        "1002,Grant,Lucas,6B,Reveur",
+        "1003,Patel,Ava,7A,Isibindi"
+      ].join("\n");
+      const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "coatl_students_template.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== HOUSE MODAL & LOGO UPLOADS ====================
+    function openHouseModal(house = null) {
+      if (!requireSignedInStaff("add or edit houses")) return;
+      document.getElementById("house-modal-title").textContent = house ? "Edit House" : "Add Custom House";
+      document.getElementById("modal-house-id").value = house ? house.id : "";
+      document.getElementById("modal-house-name").value = house ? (house.name || "") : "";
+      document.getElementById("modal-house-motto").value = house ? (house.motto || "") : "";
+      document.getElementById("modal-house-icon").value = house ? (house.icon || "🏫") : "🏫";
+      document.getElementById("modal-house-color").value = house ? (house.color || "#2563eb") : "#2563eb";
+      document.getElementById("house-modal").classList.remove("hidden");
+    }
+
+    function closeHouseModal() {
+      document.getElementById("house-modal").classList.add("hidden");
+    }
+
+    async function handleHouseModalSubmit(e) {
+      e.preventDefault();
+      if (!requireSignedInStaff("save house")) return;
+
+      const houseId = document.getElementById("modal-house-id").value.trim();
+      const name = document.getElementById("modal-house-name").value.trim();
+      const motto = document.getElementById("modal-house-motto").value.trim();
+      const icon = document.getElementById("modal-house-icon").value.trim() || "🏫";
+      const color = document.getElementById("modal-house-color").value || "#2563eb";
+
+      if (!name) return;
+
+      try {
+        if (houseId) {
+          await updateDoc(doc(db, "houses", houseId), { name, motto, icon, color });
+          showToast(`Updated ${name}.`, "success");
+        } else {
+          await addDoc(collection(db, "houses"), {
+            name,
+            motto,
+            icon,
+            color,
+            logoDataUrl: "",
+            totalPoints: 0,
+            createdAt: serverTimestamp()
+          });
+          showToast(`Added ${name}.`, "success");
+        }
+        closeHouseModal();
+      } catch (err) {
+        showStatusErrorBanner("Could not save house", err);
+      }
+    }
+
+    async function handleHouseLogoUpload(houseId, file) {
+      if (!requireSignedInStaff("upload a house logo")) return;
+      try {
+        const dataUrl = await resizeImageFileToDataUrl(file, 256);
+        await updateDoc(doc(db, "houses", houseId), { logoDataUrl: dataUrl });
+        showToast("House logo uploaded & synced!", "success");
+      } catch (err) {
+        showStatusErrorBanner("Could not upload house logo", err);
+      }
+    }
+
+    async function handleCampusLogoUpload(file) {
+      if (!requireSignedInStaff("upload the campus logo")) return;
+      try {
+        const dataUrl = await resizeImageFileToDataUrl(file, 256);
+        await setDoc(doc(db, "settings", "branding"), {
+          campusLogoDataUrl: dataUrl,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("Campus logo updated across all devices!", "success");
+      } catch (err) {
+        showStatusErrorBanner("Could not upload campus logo", err);
+      }
+    }
+
+    async function handleRemoveCampusLogo() {
+      if (!requireSignedInStaff("remove the campus logo")) return;
+      try {
+        await setDoc(doc(db, "settings", "branding"), {
+          campusLogoDataUrl: "",
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("Custom campus logo removed.", "info");
+      } catch (err) {
+        showStatusErrorBanner("Could not remove campus logo", err);
+      }
+    }
+
+    // ==================== RENDER FUNCTIONS (DROPDOWNS, LEADERBOARD, FEED, ROSTER, HOUSES) ====================
+    function populateHouseDropdowns() {
+      const selects = [
+        { id: "qr-student-house", includeAll: false },
+        { id: "modal-student-house", includeAll: false },
+        { id: "roster-house-filter", includeAll: true },
+        { id: "feed-house-filter-select", includeAll: true }
+      ];
+
+      selects.forEach(({ id, includeAll }) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = includeAll ? '<option value="all">All Houses</option>' : "";
+        if (!includeAll && state.houses.length === 0) {
+          el.innerHTML = '<option value="">Initialize houses first...</option>';
+          return;
+        }
+        state.houses.forEach(h => {
+          const opt = document.createElement("option");
+          opt.value = h.id;
+          opt.textContent = h.name;
+          el.appendChild(opt);
+        });
+        if (prev && Array.from(el.options).some(o => o.value === prev)) {
+          el.value = prev;
+        }
+      });
+    }
+
+    function populateSectionFilter() {
+      const el = document.getElementById("roster-section-filter");
+      if (!el) return;
+      const prev = el.value;
+      const sections = [...new Set(state.students.map(s => (s.section || "").trim()).filter(Boolean))].sort();
+      el.innerHTML = '<option value="all">All Sections</option>';
+      sections.forEach(sec => {
+        const opt = document.createElement("option");
+        opt.value = sec;
+        opt.textContent = sec;
+        el.appendChild(opt);
+      });
+      if (prev && Array.from(el.options).some(o => o.value === prev)) {
+        el.value = prev;
+      }
+    }
+
+    function renderLeaderboard() {
+      const list = document.getElementById("house-leaderboard-list");
+      const sorted = [...state.houses].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
+
+      if (sorted.length === 0) {
+        list.className = "space-y-3.5";
+        list.innerHTML = `
+          <div class="bg-white/90 rounded-2xl border border-slate-200 p-8 text-center text-slate-500">
+            <p class="font-bold text-slate-700">No houses set up yet.</p>
+            <p class="text-xs mt-1">Sign in and click "Initialize 8 Ron Clark Houses" in the Houses tab.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const maxPoints = Math.max(1, sorted[0].totalPoints || 0);
+
+      if (state.displayMode) {
+        // 4x2 TV Display Mode Grid for 8 Ron Clark Houses
+        list.className = "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4";
+        list.innerHTML = sorted
+          .map((house, idx) => {
+            const rank = idx + 1;
+            const pts = house.totalPoints || 0;
+            const pct = Math.max(4, Math.round((pts / maxPoints) * 100));
+            const rankBadge = rank === 1 ? "🥇 #1" : rank === 2 ? "🥈 #2" : rank === 3 ? "🥉 #3" : `#${rank}`;
+            return `
+              <div class="rounded-2xl p-4 bg-white/10 backdrop-blur-md border border-white/15 shadow-xl flex flex-col justify-between gap-3 relative overflow-hidden" style="border-top: 5px solid ${escapeHtml(house.color)}">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-black/30 text-white">${rankBadge}</span>
+                  <span class="text-2xl sm:text-3xl font-black text-white tabular-nums">${pts.toLocaleString()}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 p-1.5 shadow-inner">
+                    ${renderHouseLogoMarkup(house, "w-11 h-11", "text-3xl")}
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-black text-white truncate">${escapeHtml(house.name)}</h3>
+                    <p class="text-[11px] font-semibold text-slate-300 truncate">${escapeHtml(house.motto || "")}</p>
+                  </div>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-700" style="width:${pct}%; background:${escapeHtml(house.color)}"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      } else {
+        list.className = "space-y-3";
+        list.innerHTML = sorted
+          .map((house, idx) => {
+            const rank = idx + 1;
+            const pts = house.totalPoints || 0;
+            const pct = Math.max(3, Math.round((pts / maxPoints) * 100));
+            const rankBadge = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-4 hover:shadow-md transition-shadow">
+                <div class="w-9 text-center font-black text-lg text-slate-500 shrink-0">${rankBadge}</div>
+                <div class="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0 p-1.5">
+                  ${renderHouseLogoMarkup(house, "w-10 h-10", "text-2xl")}
+                </div>
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="flex items-baseline justify-between gap-2">
+                    <div class="min-w-0">
+                      <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(house.name)}</h3>
+                      ${house.motto ? `<p class="text-[11px] font-semibold text-slate-400 truncate">${escapeHtml(house.motto)}</p>` : ""}
+                    </div>
+                    <span class="text-xl font-black tabular-nums shrink-0" style="color:${escapeHtml(house.color)}">${pts.toLocaleString()} <span class="text-xs font-bold text-slate-400">pts</span></span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-700" style="width:${pct}%; background:${escapeHtml(house.color)}"></div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    function renderPointsFeed() {
+      const container = document.getElementById("points-feed-list");
+      const filtered = state.feedHouseFilter === "all"
+        ? state.pointAwards
+        : state.pointAwards.filter(a => a.houseId === state.feedHouseFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-center text-xs ${state.displayMode ? "text-slate-300" : "text-slate-400"} py-8">No recent point awards yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map(award => {
+          const house = getHouseById(award.houseId);
+          const color = house?.color || award.houseColor || "#12234B";
+          const cardCls = state.displayMode
+            ? "p-3.5 rounded-xl bg-white/10 border border-white/10 space-y-1.5"
+            : "p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5";
+          return `
+            <div class="${cardCls}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg ${state.displayMode ? "bg-white/15" : "bg-white"} flex items-center justify-center shrink-0 p-1">
+                    ${renderHouseLogoMarkup(house, "w-6 h-6", "text-base")}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-extrabold ${state.displayMode ? "text-white" : "text-slate-900"} truncate">
+                      ${escapeHtml(award.studentName || "Student")}
+                      ${award.section ? `<span class="font-semibold opacity-70">(${escapeHtml(award.section)})</span>` : ""}
+                    </p>
+                    <p class="text-[11px] font-bold" style="color:${state.displayMode ? "#7dd3fc" : escapeHtml(color)}">${escapeHtml(house?.name || award.houseName || "House")}</p>
+                  </div>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded-full text-xs font-black text-white" style="background:${escapeHtml(color)}">+${award.points || 0}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[11px] ${state.displayMode ? "text-slate-300" : "text-slate-500"}">
+                <span class="font-semibold truncate">${escapeHtml(award.reason || "House Points")}${award.note ? ` — ${escapeHtml(award.note)}` : ""}</span>
+                <span class="shrink-0 opacity-75">${escapeHtml(formatRelativeTime(award.createdAt))}</span>
+              </div>
+              ${award.teacherName ? `<p class="text-[10px] ${state.displayMode ? "text-slate-400" : "text-slate-400"}">By ${escapeHtml(award.teacherName)}</p>` : ""}
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderStudentRoster() {
+      const tbody = document.getElementById("student-roster-tbody");
+      const countText = document.getElementById("roster-count-text");
+      const q = normalizeText(state.rosterSearch);
+
+      const filtered = state.students.filter(s => {
+        if (state.rosterSectionFilter !== "all" && (s.section || "") !== state.rosterSectionFilter) return false;
+        if (state.rosterHouseFilter !== "all" && s.houseId !== state.rosterHouseFilter) return false;
+        if (!q) return true;
+        return (
+          normalizeText(s.studentId).includes(q) ||
+          normalizeText(s.lastName).includes(q) ||
+          normalizeText(s.firstName).includes(q) ||
+          normalizeText(s.section).includes(q)
+        );
+      });
+
+      countText.textContent = `${filtered.length} of ${state.students.length} student${state.students.length === 1 ? "" : "s"} shown`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-slate-400">No students match the current filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = "";
+      filtered.forEach(s => {
+        const house = getHouseById(s.houseId);
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50/80 transition-colors";
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-mono text-xs font-bold text-slate-700">${escapeHtml(s.studentId)}</td>
+          <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(s.lastName || "")}</td>
+          <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(s.firstName || "")}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">${escapeHtml(s.section || "—")}</span></td>
+          <td class="py-3 px-4">
+            ${house ? `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold text-white" style="background:${escapeHtml(house.color)}">
+                ${renderHouseLogoMarkup(house, "w-4 h-4", "text-xs")}
+                <span>${escapeHtml(house.name)}</span>
+              </span>
+            ` : '<span class="text-xs text-slate-400">Unassigned</span>'}
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+            <button type="button" class="edit-student-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">Edit</button>
+            <button type="button" class="delete-student-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors">Delete</button>
+          </td>
+        `;
+        tr.querySelector(".edit-student-btn").addEventListener("click", () => openStudentModal(s));
+        tr.querySelector(".delete-student-btn").addEventListener("click", () => {
+          if (!requireSignedInStaff("delete students")) return;
+          openConfirmModal(
+            "Delete Student",
+            `Remove ${getStudentFullName(s)} (ID: ${s.studentId}) from the roster?`,
+            async () => {
+              try {
+                await deleteDoc(doc(db, "students", s.studentId));
+                showToast("Student deleted.", "info");
+              } catch (err) {
+                showStatusErrorBanner("Could not delete student", err);
+              }
+            }
+          );
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderHouseSettingsGrid() {
+      const grid = document.getElementById("house-settings-grid");
+      if (state.houses.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">No houses yet. Click <strong>Initialize 8 Ron Clark Houses</strong> above to get started.</div>`;
+        return;
+      }
+
+      grid.innerHTML = "";
+      state.houses.forEach(house => {
+        const studentCount = state.students.filter(s => s.houseId === house.id).length;
+        const card = document.createElement("div");
+        card.className = "bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col";
+        card.innerHTML = `
+          <div class="h-2.5 w-full" style="background:${escapeHtml(house.color)}"></div>
+          <div class="p-4 flex-1 flex flex-col justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <div class="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 p-1.5">
+                ${renderHouseLogoMarkup(house, "w-13 h-13", "text-4xl")}
+              </div>
+              <div class="min-w-0 flex-1">
+                <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(house.name)}</h3>
+                <p class="text-xs font-medium text-slate-500 truncate">${escapeHtml(house.motto || "—")}</p>
+                <div class="mt-1.5 flex items-center gap-2 text-[11px] font-bold text-slate-600">
+                  <span>${(house.totalPoints || 0).toLocaleString()} pts</span>
+                  <span>•</span>
+                  <span>${studentCount} student${studentCount === 1 ? "" : "s"}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+              <label class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-xs font-bold cursor-pointer transition-colors">
+                <i data-lucide="upload" class="w-3.5 h-3.5 text-[#00A8C6]"></i>
+                <span>${house.logoDataUrl ? "Change Logo" : "Upload Logo"}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="house-logo-input hidden" />
+              </label>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="edit-house-btn flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">Edit</button>
+                ${house.logoDataUrl ? `<button type="button" class="clear-logo-btn px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold transition-colors">Clear Logo</button>` : ""}
+                <button type="button" class="delete-house-btn px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        card.querySelector(".house-logo-input").addEventListener("change", e => {
+          const file = e.target.files?.[0];
+          if (file) handleHouseLogoUpload(house.id, file);
+          e.target.value = "";
+        });
+
+        card.querySelector(".edit-house-btn").addEventListener("click", () => openHouseModal(house));
+
+        const clearLogoBtn = card.querySelector(".clear-logo-btn");
+        if (clearLogoBtn) {
+          clearLogoBtn.addEventListener("click", async () => {
+            if (!requireSignedInStaff("clear house logo")) return;
+            try {
+              await updateDoc(doc(db, "houses", house.id), { logoDataUrl: "" });
+              showToast(`Cleared logo for ${house.name}.`, "info");
+            } catch (err) {
+              showStatusErrorBanner("Could not clear logo", err);
+            }
+          });
+        }
+
+        card.querySelector(".delete-house-btn").addEventListener("click", () => {
+          if (!requireSignedInStaff("delete a house")) return;
+          openConfirmModal(
+            "Delete House",
+            `Delete ${house.name}? Existing students in this house will need to be reassigned.`,
+            async () => {
+              try {
+                await deleteDoc(doc(db, "houses", house.id));
+                showToast(`Deleted ${house.name}.`, "info");
+              } catch (err) {
+                showStatusErrorBanner("Could not delete house", err);
+              }
+            }
+          );
+        });
+
+        grid.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    // ==================== CINEMATIC FLYING COATL HOUSE SORTING WHEEL ====================
+    let wheelAudioCtx = null;
+    function getWheelAudioCtx() {
+      if (!wheelState.soundEnabled) return null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!wheelAudioCtx) wheelAudioCtx = new AudioCtx();
+      if (wheelAudioCtx.state === "suspended") {
+        wheelAudioCtx.resume().catch(() => {});
+      }
+      return wheelAudioCtx;
+    }
+
+    function playWheelTickSound(speedFactor = 0.5) {
+      const ctx = getWheelAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520 + speedFactor * 360, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.035);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      } catch (_) {}
+    }
+
     function playAnticipationSwell() {
       const ctx = getWheelAudioCtx();
       if (!ctx) return;
@@ -1203,7 +2829,6 @@
       if (!ctx) return;
       try {
         const now = ctx.currentTime;
-        // Layered guttural dragon/serpent roar + high shimmer
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
         const filter = ctx.createBiquadFilter();
@@ -1242,7 +2867,6 @@
       if (!ctx) return;
       try {
         const now = ctx.currentTime;
-        // 1. Deep Sonic Boom Impact
         const boom = ctx.createOscillator();
         const boomGain = ctx.createGain();
         boom.type = "sine";
@@ -1255,7 +2879,6 @@
         boom.start(now);
         boom.stop(now + 0.52);
 
-        // 2. Triumphant Brass / Chime Fanfare Chord (C5 - E5 - G5 - C6)
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
           const t = now + 0.09 + idx * 0.075;
@@ -1273,7 +2896,105 @@
         });
       } catch (_) {}
     }
-// ... existing code ... -->
+
+    function preloadWheelHouseImages() {
+      getWheelHouses().forEach(h => {
+        if (h.logoDataUrl) {
+          const img = new Image();
+          img.src = h.logoDataUrl;
+          wheelState.houseImages.set(h.id, img);
+        }
+      });
+    }
+
+    function computeBalancedHouseCounts() {
+      const houses = getWheelHouses();
+      const activeStudents = state.students.filter(s => s.studentId !== wheelState.excludeStudentId);
+      const secNorm = normalizeText(wheelState.studentSection);
+
+      const rows = houses.map(h => {
+        const campusCount = activeStudents.filter(s => s.houseId === h.id).length;
+        const sectionCount = secNorm
+          ? activeStudents.filter(s => s.houseId === h.id && normalizeText(s.section) === secNorm).length
+          : 0;
+        return { house: h, campusCount, sectionCount };
+      });
+
+      let eligible = [];
+      if (wheelState.balanceMode === "section" && secNorm) {
+        const minSec = Math.min(...rows.map(r => r.sectionCount));
+        const secTied = rows.filter(r => r.sectionCount === minSec);
+        const minCampusAmongTied = Math.min(...secTied.map(r => r.campusCount));
+        eligible = secTied.filter(r => r.campusCount === minCampusAmongTied);
+      } else {
+        const minCampus = Math.min(...rows.map(r => r.campusCount));
+        eligible = rows.filter(r => r.campusCount === minCampus);
+      }
+
+      return { rows, eligible };
+    }
+
+    function renderWheelBalanceInfo() {
+      const { rows, eligible } = computeBalancedHouseCounts();
+      const eligibleIds = new Set(eligible.map(e => e.house.id));
+
+      document.querySelectorAll(".wheel-balance-mode-btn").forEach(btn => {
+        const active = btn.dataset.balanceMode === wheelState.balanceMode;
+        btn.className = active
+          ? "wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00A8C6] text-white transition-all"
+          : "wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition-all";
+      });
+
+      const summary = document.getElementById("wheel-balance-summary");
+      if (wheelState.balanceMode === "section" && wheelState.studentSection) {
+        summary.textContent = `Balancing within Section "${wheelState.studentSection}" first, then breaking ties by campus total. ${eligible.length} house(s) eligible.`;
+      } else {
+        summary.textContent = `Picking uniformly at random from the ${eligible.length} house(s) tied for the lowest campus-wide student count.`;
+      }
+
+      const grid = document.getElementById("wheel-balance-counts-grid");
+      grid.innerHTML = rows
+        .map(r => {
+          const isElig = eligibleIds.has(r.house.id);
+          return `
+            <div class="px-2 py-1.5 rounded-lg border ${isElig ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100" : "border-white/10 bg-white/5 text-slate-400"} flex items-center justify-between gap-1">
+              <span class="truncate font-bold text-[11px]">${escapeHtml(r.house.name)}</span>
+              <span class="font-mono font-extrabold text-[11px] shrink-0">${wheelState.balanceMode === "section" && wheelState.studentSection ? `${r.sectionCount}/${r.campusCount}` : r.campusCount}</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function openWheelModal({ targetSelectId = null, studentName = "", studentSection = "", excludeStudentId = null } = {}) {
+      wheelState.open = true;
+      wheelState.targetSelectId = targetSelectId;
+      wheelState.studentName = studentName.trim();
+      wheelState.studentSection = studentSection.trim();
+      wheelState.excludeStudentId = excludeStudentId;
+
+      preloadWheelHouseImages();
+      document.getElementById("wheel-student-subtitle").textContent = wheelState.studentName
+        ? `Sorting ${wheelState.studentName}${wheelState.studentSection ? ` (Section ${wheelState.studentSection})` : ""}`
+        : "Ready to discover your house!";
+
+      resetWheelToIdle();
+      renderWheelBalanceInfo();
+
+      document.getElementById("wheel-modal").classList.remove("hidden");
+      startWheelAnimationLoop();
+      lucide.createIcons();
+    }
+
+    function closeWheelModal() {
+      wheelState.open = false;
+      if (wheelState.rafId) {
+        cancelAnimationFrame(wheelState.rafId);
+        wheelState.rafId = null;
+      }
+      document.getElementById("wheel-modal").classList.add("hidden");
+    }
+
     function resetWheelToIdle() {
       wheelState.stage = "idle";
       wheelState.winnerHouse = null;
@@ -1295,11 +3016,12 @@
 
     function triggerWheelSpin() {
       if (wheelState.stage === "spinning" || wheelState.stage === "bursting") return;
-      if (state.houses.length === 0) return;
+      const houses = getWheelHouses();
+      if (houses.length === 0) return;
 
       const { eligible } = computeBalancedHouseCounts();
       const picked = eligible[Math.floor(Math.random() * eligible.length)].house;
-      const winIdx = state.houses.findIndex(h => h.id === picked.id);
+      const winIdx = houses.findIndex(h => h.id === picked.id);
 
       wheelState.winnerHouse = picked;
       wheelState.winnerIndex = winIdx;
@@ -1310,8 +3032,60 @@
       wheelState.shards = [];
       wheelState.confetti = [];
       wheelState.shockwaves = [];
-// ... existing code ... -->
-      // Expanding emerald, cyan-blue & house-colored sonic shockwaves
+
+      // Compute target angle so winning slice center aligns under top pointer (-PI/2)
+      const n = houses.length;
+      const sliceAngle = (Math.PI * 2) / n;
+      const winnerCenter = winIdx * sliceAngle + sliceAngle / 2;
+      const jitter = (Math.random() - 0.5) * sliceAngle * 0.5;
+      const desiredMod = ((-Math.PI / 2 - winnerCenter + jitter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const currentMod = ((wheelState.wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      let delta = desiredMod - currentMod;
+      if (delta <= 0) delta += Math.PI * 2;
+      const extraSpins = (5 + Math.floor(Math.random() * 2)) * Math.PI * 2;
+
+      wheelState.spinStartAngle = wheelState.wheelAngle;
+      wheelState.spinTargetAngle = wheelState.wheelAngle + extraSpins + delta;
+
+      document.getElementById("wheel-reveal-overlay").classList.add("hidden");
+      document.getElementById("wheel-spin-btn").classList.add("hidden");
+      document.getElementById("wheel-confirm-btn").classList.add("hidden");
+      document.getElementById("wheel-spin-again-btn").classList.add("hidden");
+    }
+
+    function launchBurstThrough(cx, cy, radius) {
+      wheelState.stage = "bursting";
+      wheelState.stageStartTime = performance.now();
+      playBurstImpactAndFanfare();
+
+      const modalCard = document.getElementById("wheel-modal-card");
+      modalCard.classList.remove("wheel-shake");
+      void modalCard.offsetWidth;
+      modalCard.classList.add("wheel-shake");
+
+      // Shatter wheel slices into flying radial shards
+      const houses = getWheelHouses();
+      const n = houses.length;
+      const sliceAngle = (Math.PI * 2) / n;
+      wheelState.shards = [];
+      for (let i = 0; i < n; i++) {
+        const midAng = wheelState.wheelAngle + i * sliceAngle + sliceAngle / 2;
+        const speed = 260 + Math.random() * 220;
+        wheelState.shards.push({
+          x: cx + Math.cos(midAng) * (radius * 0.35),
+          y: cy + Math.sin(midAng) * (radius * 0.35),
+          vx: Math.cos(midAng) * speed,
+          vy: Math.sin(midAng) * speed,
+          rot: midAng,
+          vrot: (Math.random() - 0.5) * 9,
+          r: radius * 0.55,
+          sliceAngle,
+          color: houses[i].color,
+          alpha: 1
+        });
+      }
+
+      // Expanding sonic shockwaves
       const winColor = wheelState.winnerHouse?.color || "#00A8C6";
       wheelState.shockwaves.push(
         { x: cx, y: cy, r: 16, maxR: radius * 2.3, color: "#38bdf8", alpha: 1, width: 11 },
@@ -1319,7 +3093,7 @@
         { x: cx, y: cy, r: 6, maxR: radius * 1.65, color: winColor, alpha: 0.95, width: 7 }
       );
 
-      // Video-style red & cyan glowing ember explosion + house confetti
+      // Red & cyan glowing embers
       for (let i = 0; i < 65; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 160 + Math.random() * 420;
@@ -1336,6 +3110,7 @@
         });
       }
 
+      // Winning house confetti
       const palette = [winColor, winColor, "#38bdf8", "#f97316", "#F5B700", "#FFFFFF"];
       for (let i = 0; i < 110; i++) {
         const ang = Math.random() * Math.PI * 2;
@@ -1370,7 +3145,8 @@
       document.getElementById("wheel-reveal-motto").textContent = house.motto || "Edwin J. Kiest Coatls";
 
       document.getElementById("wheel-reveal-overlay").classList.remove("hidden");
-      document.getElementById("wheel-confirm-btn").classList.remove("hidden");
+      const confirmBtn = document.getElementById("wheel-confirm-btn");
+      confirmBtn.classList.toggle("hidden", !wheelState.targetSelectId);
       document.getElementById("wheel-spin-again-btn").classList.remove("hidden");
       lucide.createIcons();
     }
@@ -1405,9 +3181,7 @@
     function drawCosmicGridBackground(ctx, w, h, dt, speedIntensity = 0.25) {
       ensureCosmicStageAssets(w, h);
       const cx = w / 2;
-      const cy = h / 2;
 
-      // 1. Subtle Cyber-Cosmic Perspective Grid (receding floor & ceiling like the video)
       ctx.save();
       ctx.strokeStyle = "rgba(56, 189, 248, 0.11)";
       ctx.lineWidth = 1;
@@ -1416,7 +3190,6 @@
       const horizonBot = h * 0.84;
       const scroll = (wheelState.elapsed * (40 + speedIntensity * 140)) % 60;
 
-      // Converging perspective rays
       for (let i = -6; i <= 6; i++) {
         const xSpread = cx + i * (w * 0.14);
         ctx.beginPath();
@@ -1430,9 +3203,8 @@
         ctx.stroke();
       }
 
-      // Horizontal depth rings
       for (let r = 0; r < 5; r++) {
-        const yOff = ((r * 60 + scroll) / 300);
+        const yOff = (r * 60 + scroll) / 300;
         const yB = horizonBot + yOff * (h - horizonBot);
         const yT = horizonTop - yOff * horizonTop;
         ctx.beginPath();
@@ -1445,7 +3217,6 @@
         ctx.stroke();
       }
 
-      // 2. Drifting Ambient Dust & Stars
       wheelState.stars.forEach(s => {
         s.x -= s.speed * (1 + speedIntensity * 4) * dt;
         if (s.x < -5) {
@@ -1458,7 +3229,6 @@
         ctx.fill();
       });
 
-      // 3. High-Speed Anime Wind / Energy Streaks (like 0:00-0:01 & 0:08 of video)
       if (speedIntensity > 0.15) {
         wheelState.speedLines.forEach(line => {
           line.x -= line.speed * (0.6 + speedIntensity * 1.6) * dt;
@@ -1503,6 +3273,136 @@
       });
     }
 
+    function drawHouseWheel(ctx, cx, cy, radius, angle, glowIntensity = 0) {
+      const houses = getWheelHouses();
+      const n = houses.length;
+      if (n === 0) return;
+      const sliceAngle = (Math.PI * 2) / n;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Outer Energy Glow Ring
+      if (glowIntensity > 0.05) {
+        ctx.save();
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 24 + glowIntensity * 32;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.4 + glowIntensity * 0.6})`;
+        ctx.lineWidth = 4 + glowIntensity * 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Rotating Wheel Slices
+      ctx.save();
+      ctx.rotate(angle);
+      for (let i = 0; i < n; i++) {
+        const h = houses[i];
+        const startA = i * sliceAngle;
+        const endA = startA + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, startA, endA);
+        ctx.closePath();
+        ctx.fillStyle = h.color || "#12234B";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        // Slice Label & Crest
+        ctx.save();
+        ctx.rotate(startA + sliceAngle / 2);
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 ${Math.max(10, Math.round(radius * 0.088))}px Inter, sans-serif`;
+        ctx.shadowColor = "rgba(0,0,0,0.55)";
+        ctx.shadowBlur = 4;
+        ctx.fillText(h.name, radius * 0.88, 0);
+
+        const img = wheelState.houseImages.get(h.id);
+        if (img && img.complete && img.naturalWidth > 0) {
+          const logoSize = radius * 0.19;
+          ctx.drawImage(img, radius * 0.34, -logoSize / 2, logoSize, logoSize);
+        } else {
+          ctx.font = `${Math.round(radius * 0.14)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillText(h.icon || "🏫", radius * 0.44, 0);
+        }
+        ctx.restore();
+      }
+
+      // Metallic Rim & Pegs
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#F5B700";
+      ctx.stroke();
+
+      for (let i = 0; i < n; i++) {
+        const a = i * sliceAngle;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * radius, Math.sin(a) * radius, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.strokeStyle = "#12234B";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Energy Cracks Radiating from Hub during Roar Charge
+      if (glowIntensity > 0.15) {
+        ctx.strokeStyle = `rgba(245, 183, 0, ${glowIntensity})`;
+        ctx.lineWidth = 2 + glowIntensity * 2.5;
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 14;
+        for (let c = 0; c < 6; c++) {
+          const ca = (c / 6) * Math.PI * 2 + 0.3;
+          const len = radius * 0.22 + glowIntensity * radius * 0.62;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(ca) * len * 0.5 + Math.sin(ca) * 7, Math.sin(ca) * len * 0.5 - Math.cos(ca) * 7);
+          ctx.lineTo(Math.cos(ca) * len, Math.sin(ca) * len);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+
+      // Center Hub Medallion
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.18, 0, Math.PI * 2);
+      ctx.fillStyle = "#12234B";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#F5B700";
+      ctx.stroke();
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `900 ${Math.round(radius * 0.085)}px Inter, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("COATLS", 0, 1);
+
+      // Top Pointer Triangle
+      ctx.beginPath();
+      ctx.moveTo(0, -radius + 10);
+      ctx.lineTo(-13, -radius - 14);
+      ctx.lineTo(13, -radius - 14);
+      ctx.closePath();
+      ctx.fillStyle = "#C42126";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     function drawIllustratedCoatl(ctx, headX, headY, heading, scale, alpha, trailPoints, opts = {}) {
       const { eyeFlare = 0, sonicBoost = 0, roarAmount = 0 } = opts;
       ctx.save();
@@ -1513,7 +3413,6 @@
         ctx.save();
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        // Cyan energy ribbon
         ctx.beginPath();
         trailPoints.forEach((p, i) => {
           const wave = Math.sin(wheelState.elapsed * 12 + i * 0.6) * 4 * scale;
@@ -1526,7 +3425,6 @@
         ctx.shadowBlur = 14 + sonicBoost * 16;
         ctx.stroke();
 
-        // Fiery orange-gold ribbon during sonic boost or fast flight
         if (sonicBoost > 0.1 || wheelState.stage === "spinning") {
           ctx.beginPath();
           trailPoints.forEach((p, i) => {
@@ -1543,11 +3441,11 @@
         ctx.restore();
       }
 
-      // 1. Video-Matched Articulated Body: Turquoise-Blue Scales, Crimson Aztec Diamonds, Cream Belly, Dorsal Ridge, Clawed Legs & Feathered Tail Fan
+      // 1. Articulated Turquoise-Blue & Crimson Aztec Body
       if (trailPoints.length > 2) {
         const total = trailPoints.length;
 
-        // Lush Turquoise & Crimson Feathered Tail Fan at tip (drawn first behind body)
+        // Feathered Tail Fan
         const tailTip = trailPoints[total - 1];
         const tailPrev = trailPoints[Math.max(0, total - 3)];
         const tailAng = Math.atan2(tailTip.y - tailPrev.y, tailTip.x - tailPrev.x);
@@ -1575,19 +3473,19 @@
         });
         ctx.restore();
 
-        // Body Segments from tail to neck
+        // Body Segments
         for (let i = total - 1; i >= 1; i--) {
           const p = trailPoints[i];
           const prev = trailPoints[Math.max(0, i - 1)];
           const segAng = Math.atan2(prev.y - p.y, prev.x - p.x);
-          const t = i / total; // 0 near head, 1 at tail
+          const t = i / total;
           const segR = Math.max(3, (1 - t * 0.72) * 15.5 * scale);
 
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(segAng);
 
-          // 4 Crimson Clawed Dragon Legs (front pair near i=5, rear pair near i=14)
+          // Clawed Dragon Legs
           if (i === 5 || i === 14) {
             const legSwing = Math.sin(wheelState.elapsed * 10 + i) * 0.25;
             ctx.save();
@@ -1599,7 +3497,6 @@
             ctx.ellipse(0, segR * 1.15, 4.2 * scale, 9.5 * scale, 0.2, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-            // White claws
             ctx.fillStyle = "#FFFFFF";
             for (let cl = -1; cl <= 1; cl++) {
               ctx.beginPath();
@@ -1612,7 +3509,7 @@
             ctx.restore();
           }
 
-          // Crimson-Red Spiky Dorsal Fin Ridge along top of spine
+          // Spiky Dorsal Ridge
           if (i % 2 === 1 && i < total - 2) {
             ctx.fillStyle = "#C42126";
             ctx.strokeStyle = "#0b152e";
@@ -1626,13 +3523,13 @@
             ctx.stroke();
           }
 
-          // Segmented Cream/Ivory Underbelly
+          // Cream Underbelly
           ctx.fillStyle = "#f1e8d6";
           ctx.beginPath();
           ctx.arc(0, segR * 0.28, segR * 0.88, 0, Math.PI);
           ctx.fill();
 
-          // Vibrant Turquoise-Blue Body Segment
+          // Turquoise-Blue Segment
           ctx.beginPath();
           ctx.arc(0, 0, segR, 0, Math.PI * 2);
           ctx.fillStyle = i % 2 === 0 ? "#0284c7" : "#0ea5e9";
@@ -1641,7 +3538,7 @@
           ctx.strokeStyle = "#0b152e";
           ctx.stroke();
 
-          // Crimson-Red Aztec Diamond Motif on flank (and Glowing Cyan Chest Runes during roar!)
+          // Aztec Diamond Flank Motif / Glowing Cyan Chest Runes
           if (i % 2 === 0 && segR > 5.5) {
             const dSize = segR * 0.56;
             ctx.beginPath();
@@ -1672,12 +3569,11 @@
         }
       }
 
-      // 2. Fierce Crimson-Red Feathered Coatl Head (Video-Matched with Roaring Jaw & Emerald Eye Lens Flare)
+      // 2. Fierce Crimson Feathered Coatl Head
       ctx.translate(headX, headY);
       ctx.rotate(heading);
       ctx.scale(scale, scale);
 
-      // Blazing sonic aura around head during burst
       if (sonicBoost > 0.05) {
         ctx.shadowColor = "#f97316";
         ctx.shadowBlur = 24 * sonicBoost;
@@ -1686,7 +3582,6 @@
         ctx.shadowBlur = 12 + eyeFlare * 18;
       }
 
-      // Layered Turquoise & Cobalt Feather Crest (flares outward on roar & burst!)
       const flare = Math.max(eyeFlare, sonicBoost);
       const crestFeathers = [
         { ang: -2.55 - flare * 0.18, len: 28 + flare * 11, col: "#0284c7" },
@@ -1709,11 +3604,9 @@
       });
 
       ctx.shadowBlur = 0;
-
-      // Dynamic Jaw Opening (opens wider during roar!)
       const jawDrop = roarAmount * 7;
 
-      // Long Curling Bright-Blue Serpent Tongue
+      // Curling Bright-Blue Tongue
       ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = 3.2;
       ctx.lineCap = "round";
@@ -1722,7 +3615,7 @@
       ctx.quadraticCurveTo(28, 10 + jawDrop, 37, 2 + Math.sin(wheelState.elapsed * 18) * 3);
       ctx.stroke();
 
-      // Dark Inner Mouth Cavity
+      // Inner Mouth
       ctx.fillStyle = "#450a0a";
       ctx.beginPath();
       ctx.moveTo(2, 2);
@@ -1732,7 +3625,7 @@
       ctx.closePath();
       ctx.fill();
 
-      // Gold & Crimson Lower Jaw
+      // Gold Lower Jaw
       ctx.fillStyle = "#e2a43b";
       ctx.strokeStyle = "#0b152e";
       ctx.lineWidth = 1.8;
@@ -1744,7 +3637,7 @@
       ctx.fill();
       ctx.stroke();
 
-      // Upper & Lower White Fangs
+      // Fangs
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
       ctx.moveTo(15, 1);
@@ -1760,7 +3653,7 @@
       ctx.closePath();
       ctx.fill();
 
-      // Main Crimson Head & Sculpted Snout
+      // Crimson Head
       ctx.fillStyle = "#C42126";
       ctx.strokeStyle = "#0b152e";
       ctx.lineWidth = 2.2;
@@ -1780,7 +3673,7 @@
       ctx.ellipse(20, -3, 2, 1.1, -0.3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Expressive Emerald Green Eye
+      // Emerald Eye
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
       ctx.ellipse(3.5, -5.5, 5.8, 4.4, -0.15, 0, Math.PI * 2);
@@ -1804,7 +3697,7 @@
       ctx.arc(6.1, -6.5, 1.0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Signature Video Horizontal Emerald-Green Eye Lens Flare (0:06-0:07!)
+      // Horizontal Emerald-Green Eye Lens Flare
       if (eyeFlare > 0.05) {
         ctx.save();
         ctx.translate(4.8, -5.5);
@@ -1821,7 +3714,6 @@
         ctx.ellipse(0, 0, flareW, 2.2 + eyeFlare * 2.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Bright emerald star core
         ctx.fillStyle = `rgba(187, 247, 208, ${eyeFlare})`;
         ctx.shadowColor = "#22c55e";
         ctx.shadowBlur = 18;
@@ -1846,19 +3738,143 @@
 
       ctx.restore();
     }
-// ... existing code ... -->
+
+    function updateAndDrawEffects(ctx, dt) {
+      // Shockwaves
+      for (let i = wheelState.shockwaves.length - 1; i >= 0; i--) {
+        const sw = wheelState.shockwaves[i];
+        sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 6.5);
+        sw.alpha -= dt * 1.35;
+        if (sw.alpha <= 0) {
+          wheelState.shockwaves.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sw.alpha);
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = sw.width * sw.alpha;
+        ctx.shadowColor = sw.color;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Shattered Wheel Shards
+      for (let i = wheelState.shards.length - 1; i >= 0; i--) {
+        const sh = wheelState.shards[i];
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        sh.vy += 280 * dt;
+        sh.rot += sh.vrot * dt;
+        sh.alpha -= dt * 0.95;
+        if (sh.alpha <= 0) {
+          wheelState.shards.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sh.alpha);
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rot);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, sh.r, -sh.sliceAngle / 2, sh.sliceAngle / 2);
+        ctx.closePath();
+        ctx.fillStyle = sh.color;
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Glowing Particles & Feathers
+      for (let i = wheelState.particles.length - 1; i >= 0; i--) {
+        const p = wheelState.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) {
+          wheelState.particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        if (p.isFeather) {
+          ctx.ellipse(p.x, p.y, p.size * 1.9, p.size * 0.7, p.vx * 0.02, 0, Math.PI * 2);
+        } else {
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Confetti
+      for (let i = wheelState.confetti.length - 1; i >= 0; i--) {
+        const c = wheelState.confetti[i];
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.vy += 320 * dt;
+        c.vx *= 0.985;
+        c.rot += c.vrot * dt;
+        c.life -= dt * 0.42;
+        if (c.life <= 0) {
+          wheelState.confetti.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, c.life * 1.4);
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
+    }
+
+    function startWheelAnimationLoop() {
+      if (wheelState.rafId) cancelAnimationFrame(wheelState.rafId);
+      wheelState.lastTime = performance.now();
+
+      const canvas = document.getElementById("coatl-wheel-canvas");
+      const ctx = canvas.getContext("2d");
+
+      const frame = now => {
+        if (!wheelState.open) return;
+        const dt = Math.min(0.05, Math.max(0.001, (now - wheelState.lastTime) / 1000));
+        wheelState.lastTime = now;
+        wheelState.elapsed += dt;
+
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, rect.width);
+        const h = Math.max(240, rect.height);
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, w, h);
 
-        // Compute dynamic speed intensity for cosmic arena speed-lines
+        const cx = w / 2;
+        const cy = h / 2;
+        const radius = Math.min(w, h) * 0.34;
+
         let arenaSpeed = 0.25;
         if (wheelState.stage === "spinning") arenaSpeed = 0.95;
         else if (wheelState.stage === "bursting") arenaSpeed = 1.65;
         else if (wheelState.stage === "revealed") arenaSpeed = 0.35;
 
-        // Draw Video-Style Dark Cosmic Perspective Grid, Stars & Anime Speed Lines
         drawCosmicGridBackground(ctx, w, h, dt, arenaSpeed);
 
-        // Rotating Radiant Light Rays in Stage 4 (Revealed)
+        // Rotating Radiant Light Rays in Stage 4
         if (wheelState.stage === "revealed" && wheelState.winnerHouse) {
           ctx.save();
           ctx.translate(cx, cy);
@@ -1877,7 +3893,6 @@
           ctx.restore();
         }
 
-        // Determine Coatl position, depth (z < 0 = behind wheel, z >= 0 = in front), & wheel state
         let wheelVisible = true;
         let wheelGlow = 0;
         let wheelJitterX = 0;
@@ -1892,7 +3907,6 @@
         let roarAmount = 0;
 
         if (wheelState.stage === "idle") {
-          // Stage 1: Majestic halo orbit over the cosmic grid
           const t = wheelState.elapsed * 1.15;
           coatlX = cx + Math.cos(t) * (radius * 1.34);
           coatlY = cy + Math.sin(t) * (radius * 1.02);
@@ -1902,12 +3916,10 @@
         } else if (wheelState.stage === "spinning") {
           const tSec = (now - wheelState.stageStartTime) / 1000;
           const progress = Math.min(1, tSec / wheelState.spinDuration);
-          // Quartic ease-out for crisp wheel deceleration
           const easeOut = 1 - Math.pow(1 - progress, 4);
           wheelState.wheelAngle = wheelState.spinStartAngle + (wheelState.spinTargetAngle - wheelState.spinStartAngle) * easeOut;
 
-          // Peg tick sound when crossing slice boundaries
-          const n = state.houses.length;
+          const n = getWheelHouses().length;
           if (n > 0) {
             const sliceAngle = (Math.PI * 2) / n;
             const currentSlice = Math.floor((((wheelState.wheelAngle + Math.PI / 2) % (Math.PI * 2)) + Math.PI * 2) / sliceAngle) % n;
@@ -1918,7 +3930,6 @@
           }
 
           if (progress < 0.74) {
-            // Stage 2: High-speed vortex coil around the wheel with cyan sparkles (0:01-0:04 of video)
             const f = tSec * 4.2;
             coatlX = cx + Math.cos(f) * (radius * 1.42);
             coatlY = cy + Math.sin(f * 2) * (radius * 0.68);
@@ -1928,12 +3939,11 @@
             sonicBoost = 0.25;
             if (Math.random() < 0.75) spawnCoatlMagicParticle(coatlX, coatlY, false, true);
           } else {
-            // Stage 3a: Coatl dives BEHIND the wheel, coils & ROARS with emerald eye flare + cyan chest runes (0:06-0:07 of video!)
             if (!wheelState.swellPlayed) {
               wheelState.swellPlayed = true;
               playAnticipationSwell();
             }
-            const diveP = (progress - 0.74) / 0.26; // 0 -> 1
+            const diveP = (progress - 0.74) / 0.26;
             if (diveP > 0.35 && !wheelState.roarPlayed) {
               wheelState.roarPlayed = true;
               playCoatlRoarSound();
@@ -1956,7 +3966,6 @@
             launchBurstThrough(cx, cy, radius);
           }
         } else if (wheelState.stage === "bursting") {
-          // Stage 3b: BLAZING SONIC BURST THROUGH THE BACK OF THE WHEEL! (0:08 of video)
           wheelVisible = false;
           const tSec = (now - wheelState.stageStartTime) / 1000;
           const bp = Math.min(1, tSec / wheelState.burstDuration);
@@ -1969,7 +3978,7 @@
             const p = bp / 0.45;
             coatlX = cx + Math.sin(p * Math.PI) * 20;
             coatlY = cy - p * 38;
-            coatlScale = 0.72 + p * 1.48; // Heroic zoom straight toward viewer!
+            coatlScale = 0.72 + p * 1.48;
           } else {
             const p = (bp - 0.45) / 0.55;
             coatlX = cx + Math.sin(p * Math.PI * 1.25) * (radius * 1.2);
@@ -1982,7 +3991,6 @@
             showHeroicReveal();
           }
         } else if (wheelState.stage === "revealed") {
-          // Stage 4: Coatl loops triumphantly around the radiant house reveal
           wheelVisible = false;
           const t = wheelState.elapsed * 1.4;
           coatlX = cx + Math.cos(t) * (radius * 1.48);
@@ -1992,7 +4000,6 @@
           if (Math.random() < 0.4) spawnCoatlMagicParticle(coatlX, coatlY, false, true);
         }
 
-        // Update Coatl trailing spline
         const prevHead = wheelState.coatlTrail[0] || { x: coatlX - 1, y: coatlY };
         const heading = Math.atan2(coatlY - prevHead.y, coatlX - prevHead.x);
         wheelState.coatlTrail.unshift({ x: coatlX, y: coatlY });
@@ -2007,11 +4014,14 @@
           });
         }
 
-        // Draw Wheel (Idle / Spinning)
+        // Draw Wheel
         if (wheelVisible) {
           drawHouseWheel(ctx, cx + wheelJitterX, cy + wheelJitterY, radius, wheelState.wheelAngle, wheelGlow);
         }
-// ... existing code ... -->
+
+        // Draw Shards, Shockwaves, Particles & Confetti
+        updateAndDrawEffects(ctx, dt);
+
         // Draw Coatl IN FRONT of wheel if z >= 0
         if (coatlZ >= 0) {
           drawIllustratedCoatl(ctx, coatlX, coatlY, heading, coatlScale, coatlAlpha, wheelState.coatlTrail, {
@@ -2024,4 +4034,286 @@
         ctx.restore();
         wheelState.rafId = requestAnimationFrame(frame);
       };
-// ... existing code ... -->
+
+      wheelState.rafId = requestAnimationFrame(frame);
+    }
+
+    // ==================== EVENT LISTENERS & INITIALIZATION ====================
+    function bindEventListeners() {
+      // Auth
+      document.getElementById("google-signin-btn").addEventListener("click", handleGoogleSignIn);
+      document.getElementById("banner-signin-btn").addEventListener("click", handleGoogleSignIn);
+      document.getElementById("google-signout-btn").addEventListener("click", handleGoogleSignOut);
+      document.getElementById("dismiss-error-banner-btn").addEventListener("click", hideStatusErrorBanner);
+
+      document.getElementById("copy-auth-domain-btn").addEventListener("click", () => {
+        const host = window.location.hostname || window.location.origin;
+        const ta = document.createElement("textarea");
+        ta.value = host;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(`Copied "${host}" to clipboard!`, "success");
+      });
+
+      document.getElementById("preview-wheel-from-banner-btn").addEventListener("click", () => {
+        openWheelModal({ studentName: "Preview Student", studentSection: "6A" });
+      });
+
+      // Navigation Tabs
+      document.querySelectorAll(".nav-tab-btn, .mobile-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      // TV Display Mode
+      document.getElementById("header-display-btn").addEventListener("click", () => setDisplayMode(true));
+      document.getElementById("enter-display-mode-btn").addEventListener("click", () => setDisplayMode(true));
+      document.getElementById("exit-display-mode-btn").addEventListener("click", () => setDisplayMode(false));
+
+      // Seed 8 Ron Clark Houses
+      document.querySelectorAll(".seed-rca-trigger").forEach(btn => {
+        btn.addEventListener("click", seedRonClarkHouses);
+      });
+
+      // Manual / USB ID Lookup
+      document.getElementById("manual-lookup-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const input = document.getElementById("manual-id-input");
+        lookupStudentById(input.value);
+        input.select();
+      });
+
+      document.getElementById("demo-random-btn").addEventListener("click", () => {
+        if (state.students.length === 0) {
+          showToast("No students in roster yet. Add or import students first!", "info");
+          return;
+        }
+        const pick = state.students[Math.floor(Math.random() * state.students.length)];
+        document.getElementById("manual-id-input").value = pick.studentId;
+        selectStudentForAward(pick);
+      });
+
+      document.getElementById("demo-unknown-btn").addEventListener("click", () => {
+        const fakeId = String(Math.floor(100000 + Math.random() * 900000));
+        document.getElementById("manual-id-input").value = fakeId;
+        showQuickRegisterForId(fakeId);
+      });
+
+      // Live Name Search Autocomplete
+      const nameInput = document.getElementById("student-name-search-input");
+      nameInput.addEventListener("input", e => renderNameSearchDropdown(e.target.value));
+      nameInput.addEventListener("focus", e => {
+        if (e.target.value.trim()) renderNameSearchDropdown(e.target.value);
+      });
+      nameInput.addEventListener("keydown", e => {
+        const dropdown = document.getElementById("student-name-dropdown");
+        if (dropdown.classList.contains("hidden")) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          highlightNameSearchOption(state.nameSearchActiveIndex + 1);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          highlightNameSearchOption(state.nameSearchActiveIndex - 1);
+        } else if (e.key === "Enter") {
+          if (state.nameSearchActiveIndex >= 0 && state.nameSearchMatches[state.nameSearchActiveIndex]) {
+            e.preventDefault();
+            pickStudentFromNameSearch(state.nameSearchMatches[state.nameSearchActiveIndex]);
+          }
+        } else if (e.key === "Escape") {
+          closeNameSearchDropdown();
+        }
+      });
+
+      document.getElementById("clear-name-search-btn").addEventListener("click", () => {
+        nameInput.value = "";
+        document.getElementById("clear-name-search-btn").classList.add("hidden");
+        closeNameSearchDropdown();
+        nameInput.focus();
+      });
+
+      document.addEventListener("click", e => {
+        if (!document.getElementById("name-search-wrapper").contains(e.target)) {
+          closeNameSearchDropdown();
+        }
+      });
+
+      // Camera Scanner Controls
+      document.getElementById("start-camera-btn").addEventListener("click", () => startCameraScanner());
+      document.getElementById("stop-camera-btn").addEventListener("click", () => stopCameraScanner());
+      document.getElementById("switch-engine-btn").addEventListener("click", () => {
+        const next = scannerState.engine === "native" ? "quagga" : "native";
+        startCameraScanner(next);
+      });
+      document.getElementById("camera-select").addEventListener("change", e => {
+        scannerState.selectedDeviceId = e.target.value;
+        startCameraScanner(scannerState.engine);
+      });
+      document.getElementById("camera-zoom-slider").addEventListener("input", e => {
+        const val = parseFloat(e.target.value);
+        document.getElementById("camera-zoom-value").textContent = `${val.toFixed(1)}x`;
+        if (scannerState.activeTrack) {
+          scannerState.activeTrack.applyConstraints({ advanced: [{ zoom: val }] }).catch(() => {});
+        }
+      });
+      document.getElementById("camera-torch-btn").addEventListener("click", async () => {
+        if (!scannerState.activeTrack) return;
+        try {
+          scannerState.torchOn = !scannerState.torchOn;
+          await scannerState.activeTrack.applyConstraints({ advanced: [{ torch: scannerState.torchOn }] });
+          document.getElementById("camera-torch-label").textContent = scannerState.torchOn ? "Flash On" : "Flash Off";
+        } catch (_) {}
+      });
+
+      // Award Points Card & Quick Register
+      document.getElementById("clear-selected-student-btn").addEventListener("click", clearSelectedStudent);
+      document.getElementById("cancel-quick-reg-btn").addEventListener("click", clearSelectedStudent);
+      document.getElementById("quick-register-form").addEventListener("submit", handleQuickRegisterSubmit);
+      document.getElementById("award-points-form").addEventListener("submit", handleAwardPointsSubmit);
+
+      document.querySelectorAll(".point-preset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const pts = parseInt(btn.dataset.points, 10);
+          state.selectedPoints = pts;
+          document.getElementById("custom-points-input").value = pts;
+          document.querySelectorAll(".point-preset-btn").forEach(b => {
+            const active = parseInt(b.dataset.points, 10) === pts;
+            b.className = active
+              ? "point-preset-btn py-3 rounded-xl border-2 border-[#C42126] bg-rose-50 font-extrabold text-base text-[#C42126] transition-all"
+              : "point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-[#C42126] hover:bg-rose-50 transition-all";
+          });
+          updateSubmitAwardButtonLabel();
+        });
+      });
+
+      document.getElementById("custom-points-input").addEventListener("input", updateSubmitAwardButtonLabel);
+
+      // Feed & Roster Filters
+      document.getElementById("feed-house-filter-select").addEventListener("change", e => {
+        state.feedHouseFilter = e.target.value;
+        renderPointsFeed();
+      });
+      document.getElementById("roster-search-input").addEventListener("input", e => {
+        state.rosterSearch = e.target.value;
+        renderStudentRoster();
+      });
+      document.getElementById("roster-section-filter").addEventListener("change", e => {
+        state.rosterSectionFilter = e.target.value;
+        renderStudentRoster();
+      });
+      document.getElementById("roster-house-filter").addEventListener("change", e => {
+        state.rosterHouseFilter = e.target.value;
+        renderStudentRoster();
+      });
+
+      // Student Modal & CSV
+      document.getElementById("open-add-student-btn").addEventListener("click", () => openStudentModal(null));
+      document.getElementById("close-student-modal-btn").addEventListener("click", closeStudentModal);
+      document.getElementById("cancel-student-modal-btn").addEventListener("click", closeStudentModal);
+      document.getElementById("student-modal-form").addEventListener("submit", handleStudentModalSubmit);
+
+      document.getElementById("csv-file-input").addEventListener("change", e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById("csv-textarea").value = String(reader.result || "");
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+      document.getElementById("download-csv-template-btn").addEventListener("click", downloadCsvTemplate);
+      document.getElementById("import-csv-btn").addEventListener("click", handleBulkCsvImport);
+
+      // House Modal & Campus Logo
+      document.getElementById("open-add-house-btn").addEventListener("click", () => openHouseModal(null));
+      document.getElementById("close-house-modal-btn").addEventListener("click", closeHouseModal);
+      document.getElementById("cancel-house-modal-btn").addEventListener("click", closeHouseModal);
+      document.getElementById("house-modal-form").addEventListener("submit", handleHouseModalSubmit);
+
+      document.getElementById("campus-logo-upload-input").addEventListener("change", e => {
+        const file = e.target.files?.[0];
+        if (file) handleCampusLogoUpload(file);
+        e.target.value = "";
+      });
+      document.getElementById("remove-campus-logo-btn").addEventListener("click", handleRemoveCampusLogo);
+
+      // Flying Coatl Sorting Wheel Triggers & Controls
+      document.getElementById("qr-spin-wheel-btn").addEventListener("click", () => {
+        const fn = document.getElementById("qr-student-first-name").value.trim();
+        const ln = document.getElementById("qr-student-last-name").value.trim();
+        const sec = document.getElementById("qr-student-section").value.trim();
+        openWheelModal({
+          targetSelectId: "qr-student-house",
+          studentName: `${fn} ${ln}`.trim(),
+          studentSection: sec,
+          excludeStudentId: null
+        });
+      });
+
+      document.getElementById("modal-spin-wheel-btn").addEventListener("click", () => {
+        const fn = document.getElementById("modal-student-first-name").value.trim();
+        const ln = document.getElementById("modal-student-last-name").value.trim();
+        const sec = document.getElementById("modal-student-section").value.trim();
+        const origId = document.getElementById("modal-edit-original-id").value.trim() || null;
+        openWheelModal({
+          targetSelectId: "modal-student-house",
+          studentName: `${fn} ${ln}`.trim(),
+          studentSection: sec,
+          excludeStudentId: origId
+        });
+      });
+
+      document.getElementById("close-wheel-modal-btn").addEventListener("click", closeWheelModal);
+      document.getElementById("wheel-spin-btn").addEventListener("click", triggerWheelSpin);
+      document.getElementById("wheel-spin-again-btn").addEventListener("click", () => {
+        resetWheelToIdle();
+        triggerWheelSpin();
+      });
+      document.getElementById("wheel-confirm-btn").addEventListener("click", () => {
+        if (wheelState.targetSelectId && wheelState.winnerHouse) {
+          const sel = document.getElementById(wheelState.targetSelectId);
+          if (sel) sel.value = wheelState.winnerHouse.id;
+          showToast(`Assigned to ${wheelState.winnerHouse.name}!`, "success");
+        }
+        closeWheelModal();
+      });
+
+      document.getElementById("wheel-sound-toggle-btn").addEventListener("click", () => {
+        wheelState.soundEnabled = !wheelState.soundEnabled;
+        document.getElementById("wheel-sound-label").textContent = wheelState.soundEnabled ? "Sound On" : "Muted";
+      });
+
+      document.querySelectorAll(".wheel-balance-mode-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          wheelState.balanceMode = btn.dataset.balanceMode;
+          renderWheelBalanceInfo();
+        });
+      });
+
+      // Confirm Modal
+      document.getElementById("confirm-cancel-btn").addEventListener("click", closeConfirmModal);
+      document.getElementById("confirm-ok-btn").addEventListener("click", async () => {
+        const cb = state.confirmCallback;
+        closeConfirmModal();
+        if (typeof cb === "function") await cb();
+      });
+    }
+
+    // ==================== BOOTSTRAP APPLICATION ====================
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAllCampusLogos();
+      renderReasonChips();
+      bindEventListeners();
+      initFirestoreListeners();
+
+      getRedirectResult(auth).catch(err => {
+        if (err && err.code) showStatusErrorBanner("Google Sign-In redirect error", err);
+      });
+
+      onAuthStateChanged(auth, user => updateAuthUI(user));
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
