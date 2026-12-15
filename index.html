@@ -1161,6 +1161,7 @@
       swellPlayed: false,
       roarPlayed: false,
       houseImages: new Map(),
+      campusLogoImg: null,
       shards: [],
       particles: [],
       confetti: [],
@@ -1363,6 +1364,7 @@
       if (removeBtn) {
         removeBtn.classList.toggle("hidden", !state.campusLogoDataUrl);
       }
+      preloadWheelHouseImages();
     }
 
     // ==================== AUTHENTICATION ====================
@@ -2898,13 +2900,36 @@
     }
 
     function preloadWheelHouseImages() {
-      getWheelHouses().forEach(h => {
+      const houses = getWheelHouses();
+      const activeIds = new Set(houses.map(h => h.id));
+
+      // Remove stale house images
+      for (const id of wheelState.houseImages.keys()) {
+        if (!activeIds.has(id)) wheelState.houseImages.delete(id);
+      }
+
+      houses.forEach(h => {
         if (h.logoDataUrl) {
-          const img = new Image();
-          img.src = h.logoDataUrl;
-          wheelState.houseImages.set(h.id, img);
+          const existing = wheelState.houseImages.get(h.id);
+          if (!existing || existing.dataset.logoSrc !== h.logoDataUrl) {
+            const img = new Image();
+            img.dataset.logoSrc = h.logoDataUrl;
+            img.src = h.logoDataUrl;
+            wheelState.houseImages.set(h.id, img);
+          }
+        } else {
+          wheelState.houseImages.delete(h.id);
         }
       });
+
+      // Preload campus crest for the center wheel hub
+      const campusSrc = state.campusLogoDataUrl || LOCAL_CAMPUS_LOGO_PATH;
+      if (!wheelState.campusLogoImg || wheelState.campusLogoImg.dataset.logoSrc !== campusSrc) {
+        const cImg = new Image();
+        cImg.dataset.logoSrc = campusSrc;
+        cImg.src = campusSrc;
+        wheelState.campusLogoImg = cImg;
+      }
     }
 
     function computeBalancedHouseCounts() {
@@ -3105,245 +3130,120 @@
           size: 2.5 + Math.random() * 4.5,
           color: i % 2 === 0 ? "#38bdf8" : "#ef4444",
           life: 1,
-          decay: 0.85 + Math.random() * 0.5,
-          isFeather: false
-        });
-      }
+    function drawRealisticFeather(ctx, length, width, baseCol, midCol, tipCol) {
+      const grad = ctx.createLinearGradient(0, 0, length, 0);
+      grad.addColorStop(0, baseCol);
+      grad.addColorStop(0.55, midCol);
+      grad.addColorStop(1, tipCol);
 
-      // Winning house confetti
-      const palette = [winColor, winColor, "#38bdf8", "#f97316", "#F5B700", "#FFFFFF"];
-      for (let i = 0; i < 110; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 120 + Math.random() * 380;
-        wheelState.confetti.push({
-          x: cx + (Math.random() - 0.5) * 20,
-          y: cy + (Math.random() - 0.5) * 20,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 90,
-          w: 6 + Math.random() * 7,
-          h: 4 + Math.random() * 5,
-          color: palette[Math.floor(Math.random() * palette.length)],
-          rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 12,
-          life: 1
-        });
-      }
-    }
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 1.25;
+      ctx.lineJoin = "round";
 
-    function showHeroicReveal() {
-      wheelState.stage = "revealed";
-      const house = wheelState.winnerHouse;
-      if (!house) return;
+      // Tapered plume silhouette with subtle natural barb notches
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(length * 0.25, -width * 1.05, length * 0.62, -width * 0.92, length * 0.78, -width * 0.42);
+      ctx.lineTo(length * 0.72, -width * 0.24);
+      ctx.lineTo(length * 0.86, -width * 0.26);
+      ctx.quadraticCurveTo(length * 0.96, -width * 0.1, length, 0);
+      ctx.quadraticCurveTo(length * 0.94, width * 0.16, length * 0.82, width * 0.32);
+      ctx.lineTo(length * 0.74, width * 0.22);
+      ctx.lineTo(length * 0.76, width * 0.46);
+      ctx.bezierCurveTo(length * 0.56, width * 0.96, length * 0.24, width * 1.0, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-      const card = document.getElementById("wheel-reveal-card");
-      card.style.borderColor = house.color;
-      card.style.boxShadow = `0 0 45px ${house.color}66`;
+      // Central quill shaft (rachis) & luminous highlight barb lines
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(2, 0);
+      ctx.quadraticCurveTo(length * 0.5, -width * 0.08, length * 0.92, 0);
+      ctx.stroke();
 
-      document.getElementById("wheel-reveal-crest").innerHTML = renderHouseLogoMarkup(house, "w-20 h-20 sm:w-24 sm:h-24", "text-6xl");
-      document.getElementById("wheel-reveal-name").textContent = house.name;
-      document.getElementById("wheel-reveal-name").style.color = "#FFFFFF";
-      document.getElementById("wheel-reveal-motto").textContent = house.motto || "Edwin J. Kiest Coatls";
-
-      document.getElementById("wheel-reveal-overlay").classList.remove("hidden");
-      const confirmBtn = document.getElementById("wheel-confirm-btn");
-      confirmBtn.classList.toggle("hidden", !wheelState.targetSelectId);
-      document.getElementById("wheel-spin-again-btn").classList.remove("hidden");
-      lucide.createIcons();
-    }
-
-    // ==================== VIDEO-INSPIRED COSMIC ARENA & COATL CANVAS RENDERER ====================
-    function ensureCosmicStageAssets(w, h) {
-      if (wheelState.stars.length === 0) {
-        for (let i = 0; i < 60; i++) {
-          wheelState.stars.push({
-            x: Math.random() * w,
-            y: Math.random() * h,
-            r: 0.7 + Math.random() * 1.6,
-            speed: 18 + Math.random() * 45,
-            alpha: 0.25 + Math.random() * 0.65
-          });
-        }
-      }
-      if (wheelState.speedLines.length === 0) {
-        for (let i = 0; i < 16; i++) {
-          wheelState.speedLines.push({
-            x: Math.random() * w,
-            y: Math.random() * h,
-            len: 70 + Math.random() * 170,
-            speed: 420 + Math.random() * 520,
-            width: 1.5 + Math.random() * 3,
-            color: i % 4 === 0 ? "#f97316" : (i % 2 === 0 ? "#38bdf8" : "#e0f2fe")
-          });
-        }
-      }
-    }
-
-    function drawCosmicGridBackground(ctx, w, h, dt, speedIntensity = 0.25) {
-      ensureCosmicStageAssets(w, h);
-      const cx = w / 2;
-
-      ctx.save();
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.11)";
-      ctx.lineWidth = 1;
-
-      const horizonTop = h * 0.16;
-      const horizonBot = h * 0.84;
-      const scroll = (wheelState.elapsed * (40 + speedIntensity * 140)) % 60;
-
-      for (let i = -6; i <= 6; i++) {
-        const xSpread = cx + i * (w * 0.14);
+      ctx.strokeStyle = "rgba(8, 16, 36, 0.28)";
+      ctx.lineWidth = 0.75;
+      for (let b = 0.25; b <= 0.75; b += 0.16) {
+        const bx = length * b;
         ctx.beginPath();
-        ctx.moveTo(cx + i * 28, horizonTop);
-        ctx.lineTo(xSpread, 0);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(cx + i * 28, horizonBot);
-        ctx.lineTo(xSpread, h);
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + length * 0.09, -width * 0.65);
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + length * 0.09, width * 0.6);
         ctx.stroke();
       }
-
-      for (let r = 0; r < 5; r++) {
-        const yOff = (r * 60 + scroll) / 300;
-        const yB = horizonBot + yOff * (h - horizonBot);
-        const yT = horizonTop - yOff * horizonTop;
-        ctx.beginPath();
-        ctx.moveTo(0, yB);
-        ctx.lineTo(w, yB);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, yT);
-        ctx.lineTo(w, yT);
-        ctx.stroke();
-      }
-
-      wheelState.stars.forEach(s => {
-        s.x -= s.speed * (1 + speedIntensity * 4) * dt;
-        if (s.x < -5) {
-          s.x = w + 5;
-          s.y = Math.random() * h;
-        }
-        ctx.fillStyle = `rgba(224, 242, 254, ${s.alpha})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      if (speedIntensity > 0.15) {
-        wheelState.speedLines.forEach(line => {
-          line.x -= line.speed * (0.6 + speedIntensity * 1.6) * dt;
-          if (line.x + line.len < 0) {
-            line.x = w + Math.random() * 140;
-            line.y = Math.random() * h;
-          }
-          const grad = ctx.createLinearGradient(line.x, line.y, line.x + line.len, line.y);
-          grad.addColorStop(0, "rgba(255,255,255,0)");
-          grad.addColorStop(0.5, line.color);
-          grad.addColorStop(1, "rgba(255,255,255,0)");
-          ctx.globalAlpha = Math.min(0.85, speedIntensity * 0.7);
-          ctx.strokeStyle = grad;
-          ctx.lineWidth = line.width;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(line.x, line.y);
-          ctx.lineTo(line.x + line.len, line.y);
-          ctx.stroke();
-        });
-      }
-
-      ctx.restore();
     }
 
-    // Fixed-distance spine solver so the Coatl always has a sleek, continuous dragon body (never clumping)
-    function updateCoatlSpine(headX, headY, scale, dt, waveAmp = 0.25) {
-      const nodeCount = 26;
-      const segLen = Math.max(4, 10.5 * scale);
-
-      if (wheelState.coatlTrail.length !== nodeCount) {
-        wheelState.coatlTrail = [];
-        for (let i = 0; i < nodeCount; i++) {
-          wheelState.coatlTrail.push({ x: headX - i * segLen, y: headY });
-        }
-        return 0;
-      }
-
-      const prevHeadX = wheelState.coatlTrail[0].x;
-      const prevHeadY = wheelState.coatlTrail[0].y;
-      wheelState.coatlTrail[0].x = headX;
-      wheelState.coatlTrail[0].y = headY;
-
-      for (let i = 1; i < nodeCount; i++) {
-        const prev = wheelState.coatlTrail[i - 1];
-        const curr = wheelState.coatlTrail[i];
-        let dx = curr.x - prev.x;
-        let dy = curr.y - prev.y;
-        const dist = Math.hypot(dx, dy) || 0.0001;
-        dx /= dist;
-        dy /= dist;
-
-        // Subtle serpentine swimming undulation perpendicular to the spine
-        const wave = Math.sin(wheelState.elapsed * 9.5 - i * 0.48) * waveAmp * (i / nodeCount) * 4.5 * scale;
-        const nx = -dy;
-        const ny = dx;
-
-        curr.x = prev.x + dx * segLen + nx * wave * dt * 18;
-        curr.y = prev.y + dy * segLen + ny * wave * dt * 18;
-
-        // Re-enforce exact segment length after wave offset
-        const fdx = curr.x - prev.x;
-        const fdy = curr.y - prev.y;
-        const fdist = Math.hypot(fdx, fdy) || 0.0001;
-        curr.x = prev.x + (fdx / fdist) * segLen;
-        curr.y = prev.y + (fdy / fdist) * segLen;
-      }
-
-      const vx = headX - prevHeadX;
-      const vy = headY - prevHeadY;
-      if (Math.hypot(vx, vy) > 0.35) {
-        return Math.atan2(vy, vx);
-      }
-      const neck = wheelState.coatlTrail[2];
-      return Math.atan2(headY - neck.y, headX - neck.x);
-    }
-
-    function drawCoatlLeg(ctx, x, y, angle, scale, flip, fillColor, swingOffset = 0) {
+    function drawCoatlLeg(ctx, x, y, angle, scale, flip, isFar = false, swingOffset = 0) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
       ctx.scale(scale, scale * flip);
 
-      const swing = Math.sin(wheelState.elapsed * 9 + swingOffset) * 0.16;
-      ctx.rotate(0.45 + swing);
+      const swing = Math.sin(wheelState.elapsed * 8.5 + swingOffset) * 0.15;
+      ctx.rotate(0.42 + swing);
 
-      // Muscular upper & lower dragon leg tucked in flight
-      ctx.fillStyle = fillColor;
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 2.0;
+      // 3D-shaded muscular dragon thigh, forearm & wrist
+      const legGrad = ctx.createLinearGradient(-10, 0, 12, 26);
+      if (isFar) {
+        legGrad.addColorStop(0, "#7f1d1d");
+        legGrad.addColorStop(0.55, "#991b1b");
+        legGrad.addColorStop(1, "#450a0a");
+      } else {
+        legGrad.addColorStop(0, "#ef4444");
+        legGrad.addColorStop(0.45, "#C42126");
+        legGrad.addColorStop(1, "#7f1d1d");
+      }
+
+      ctx.fillStyle = legGrad;
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 1.85;
       ctx.lineJoin = "round";
+
+      // Muscular upper limb & tucked forearm
       ctx.beginPath();
-      ctx.moveTo(-4, 0);
-      ctx.quadraticCurveTo(-11, 10, -4, 21);
-      ctx.quadraticCurveTo(3, 27, 11, 25);
-      ctx.quadraticCurveTo(13, 20, 6, 17);
-      ctx.quadraticCurveTo(5, 9, 6, 0);
+      ctx.moveTo(-5, -1);
+      ctx.bezierCurveTo(-13, 6, -12, 15, -5, 22);
+      ctx.quadraticCurveTo(1, 28, 10, 26);
+      ctx.quadraticCurveTo(14, 22, 11, 18);
+      ctx.quadraticCurveTo(6, 17, 5, 13);
+      ctx.bezierCurveTo(8, 8, 9, 2, 6, -1);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Three sharp white dragon claws
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 1.2;
-      const claws = [
-        { ox: 7, oy: 20, tx: 16, ty: 20 },
-        { ox: 8, oy: 23, tx: 17, ty: 26 },
-        { ox: 4, oy: 25, tx: 12, ty: 31 }
-      ];
-      claws.forEach(cl => {
+      // Subtle muscular highlight & elbow ridge
+      if (!isFar) {
+        ctx.strokeStyle = "rgba(254, 202, 202, 0.42)";
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(cl.ox - 2, cl.oy - 1.5);
-        ctx.lineTo(cl.tx, cl.ty);
-        ctx.lineTo(cl.ox + 1.5, cl.oy + 2);
+        ctx.moveTo(-2, 3);
+        ctx.quadraticCurveTo(-5, 12, 2, 20);
+        ctx.stroke();
+      }
+
+      // Curved glossy raptor talons (ivory-to-obsidian tips)
+      const talons = [
+        { ox: 9, oy: 19, cx: 16, cy: 17, tx: 20, ty: 22 },
+        { ox: 10, oy: 23, cx: 18, cy: 24, tx: 21, ty: 29 },
+        { ox: 6, oy: 25, cx: 12, cy: 29, tx: 13, ty: 35 },
+        { ox: 1, oy: 24, cx: 2, cy: 30, tx: -1, ty: 33 }
+      ];
+      talons.forEach(tl => {
+        const clawGrad = ctx.createLinearGradient(tl.ox, tl.oy, tl.tx, tl.ty);
+        clawGrad.addColorStop(0, "#fef3c7");
+        clawGrad.addColorStop(0.65, "#e2e8f0");
+        clawGrad.addColorStop(1, "#334155");
+        ctx.fillStyle = clawGrad;
+        ctx.strokeStyle = "#081024";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(tl.ox - 1.6, tl.oy - 1.4);
+        ctx.quadraticCurveTo(tl.cx, tl.cy, tl.tx, tl.ty);
+        ctx.quadraticCurveTo(tl.cx - 3.5, tl.cy + 2.2, tl.ox + 1.4, tl.oy + 1.8);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -3357,13 +3257,12 @@
       if (!spine || spine.length < 4) return;
 
       const total = spine.length;
-      // Keep the Coatl upright (crest on top, cream belly on bottom) whether flying left or right
       const flip = Math.cos(heading) < 0 ? -1 : 1;
 
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-      // Precompute tangents, normals, and smooth muscular body thickness along the spine
+      // Precompute tangents, normals, and organic anatomical thickness along the spine
       const segData = [];
       for (let i = 0; i < total; i++) {
         const p = spine[i];
@@ -3372,16 +3271,17 @@
         const ang = Math.atan2(prev.y - next.y, prev.x - next.x);
         const t = i / (total - 1);
 
-        // Smooth dragon taper: sleek neck -> muscular chest -> graceful tapering tail
+        // Anatomical serpent taper: sculpted neck -> broad chest -> sleek muscular torso -> whip-like tail
         let r;
-        if (t < 0.14) {
-          r = 10.5 + (t / 0.14) * 5.2;
+        if (t < 0.12) {
+          r = 9.5 + Math.sin((t / 0.12) * (Math.PI / 2)) * 6.8;
+        } else if (t < 0.35) {
+          r = 16.3 - ((t - 0.12) / 0.23) * 1.8;
         } else {
-          r = 15.7 * Math.pow(1 - (t - 0.14) / 0.86, 0.82) + 2.2;
+          r = 14.5 * Math.pow(1 - (t - 0.35) / 0.65, 0.88) + 2.0;
         }
         r *= scale;
 
-        // Dorsal normal points "up" relative to flight direction, ventral points "down"
         const nx = Math.sin(ang) * flip;
         const ny = -Math.cos(ang) * flip;
 
@@ -3399,20 +3299,20 @@
         });
       }
 
-      // 0. Glowing Blue & Fiery-Orange Speed / Afterburner Ribbons
+      // 0. Atmospheric Cyan & Solar-Orange Energy Slipstream
       ctx.save();
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
       segData.forEach((s, i) => {
         const wave = Math.sin(wheelState.elapsed * 13 + i * 0.5) * 4.5 * scale;
-        const px = s.x + s.nx * (s.r * 0.9 + wave);
-        const py = s.y + s.ny * (s.r * 0.9 + wave);
+        const px = s.x + s.nx * (s.r * 0.95 + wave);
+        const py = s.y + s.ny * (s.r * 0.95 + wave);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(56, 189, 248, 0.92)" : "rgba(0, 168, 198, 0.48)";
-      ctx.lineWidth = (3.5 + sonicBoost * 8.5) * scale;
+      ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(56, 189, 248, 0.92)" : "rgba(0, 168, 198, 0.42)";
+      ctx.lineWidth = (3.2 + sonicBoost * 8.5) * scale;
       ctx.shadowColor = "#38bdf8";
       ctx.shadowBlur = 14 + sonicBoost * 18;
       ctx.stroke();
@@ -3420,84 +3320,78 @@
       if (sonicBoost > 0.1 || wheelState.stage === "spinning") {
         ctx.beginPath();
         segData.forEach((s, i) => {
-          const wave = Math.cos(wheelState.elapsed * 15 + i * 0.45) * 5.5 * scale;
-          const px = s.x - s.nx * (s.r * 0.85 + wave);
-          const py = s.y - s.ny * (s.r * 0.85 + wave);
+          const wave = Math.cos(wheelState.elapsed * 15 + i * 0.45) * 5.2 * scale;
+          const px = s.x - s.nx * (s.r * 0.9 + wave);
+          const py = s.y - s.ny * (s.r * 0.9 + wave);
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         });
-        ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(249, 115, 22, 0.95)" : "rgba(245, 183, 0, 0.42)";
-        ctx.lineWidth = (2.5 + sonicBoost * 6.5) * scale;
+        ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(249, 115, 22, 0.95)" : "rgba(245, 183, 0, 0.38)";
+        ctx.lineWidth = (2.4 + sonicBoost * 6.5) * scale;
         ctx.shadowColor = "#f97316";
         ctx.shadowBlur = 14 + sonicBoost * 20;
         ctx.stroke();
       }
       ctx.restore();
 
-      // 1. Far-side Dragon Legs (darker crimson for 3D depth)
+      // 1. Far-side Muscular Dragon Limbs (shaded deeper for 3D depth)
       if (segData[5] && segData[15]) {
-        drawCoatlLeg(ctx, segData[5].botX - segData[5].nx * 2, segData[5].botY - segData[5].ny * 2, segData[5].ang, scale * 0.92, flip, "#991b1b", 2.4);
-        drawCoatlLeg(ctx, segData[15].botX - segData[15].nx * 2, segData[15].botY - segData[15].ny * 2, segData[15].ang, scale * 0.84, flip, "#991b1b", 4.1);
+        drawCoatlLeg(ctx, segData[5].botX - segData[5].nx * 2, segData[5].botY - segData[5].ny * 2, segData[5].ang, scale * 0.9, flip, true, 2.4);
+        drawCoatlLeg(ctx, segData[15].botX - segData[15].nx * 2, segData[15].botY - segData[15].ny * 2, segData[15].ang, scale * 0.82, flip, true, 4.1);
       }
 
-      // 2. Continuous Jagged Crimson Dorsal Ridge (Along the Spine Back)
+      // 2. Sculpted Curved Reptilian Dorsal Spines (Crimson-to-Obsidian)
       ctx.save();
-      ctx.fillStyle = "#C42126";
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = Math.max(1.2, 1.8 * scale);
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(segData[2].topX, segData[2].topY);
       for (let i = 2; i < total - 3; i++) {
         const s = segData[i];
         const next = segData[i + 1];
-        const spikeH = (i % 2 === 0 ? 0.68 : 0.52) * s.r;
-        const midX = (s.topX + next.topX) * 0.5 + s.nx * spikeH;
-        const midY = (s.topY + next.topY) * 0.5 + s.ny * spikeH;
-        ctx.lineTo(midX, midY);
-        ctx.lineTo(next.topX, next.topY);
+        const spikeH = (i % 2 === 0 ? 0.78 : 0.62) * s.r;
+        const tipX = (s.topX + next.topX) * 0.5 + s.nx * spikeH - Math.cos(s.ang) * (s.r * 0.45);
+        const tipY = (s.topY + next.topY) * 0.5 + s.ny * spikeH - Math.sin(s.ang) * (s.r * 0.45);
+
+        const spGrad = ctx.createLinearGradient(s.topX, s.topY, tipX, tipY);
+        spGrad.addColorStop(0, "#7f1d1d");
+        spGrad.addColorStop(0.55, "#C42126");
+        spGrad.addColorStop(1, "#fca5a5");
+
+        ctx.fillStyle = spGrad;
+        ctx.strokeStyle = "#081024";
+        ctx.lineWidth = Math.max(1.0, 1.45 * scale);
+        ctx.beginPath();
+        ctx.moveTo(s.topX - s.nx * (s.r * 0.15), s.topY - s.ny * (s.r * 0.15));
+        ctx.quadraticCurveTo(s.topX + s.nx * (spikeH * 0.55), s.topY + s.ny * (spikeH * 0.55), tipX, tipY);
+        ctx.quadraticCurveTo(next.topX + s.nx * (spikeH * 0.2), next.topY + s.ny * (spikeH * 0.2), next.topX - next.nx * (next.r * 0.15), next.topY - next.ny * (next.r * 0.15));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
-      for (let i = total - 3; i >= 2; i--) {
-        ctx.lineTo(segData[i].x, segData[i].y);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
       ctx.restore();
 
-      // 3. Lush Feathered Tail Fan (Turquoise, Cyan & Crimson Plumes)
+      // 3. Realistic Layered Feathered Tail Fan (Barbed Quetzalcoatl Plumes)
       const tailEnd = segData[total - 1];
       const tailAng = tailEnd.ang + Math.PI;
       ctx.save();
       ctx.translate(tailEnd.x, tailEnd.y);
       ctx.rotate(tailAng);
+      ctx.scale(scale, scale);
       const tailPlumes = [
-        { a: -0.68, l: 24, w: 4.2, c: "#0369a1" },
-        { a: -0.40, l: 31, w: 4.8, c: "#0ea5e9" },
-        { a: -0.15, l: 35, w: 5.2, c: "#38bdf8" },
-        { a: 0.0, l: 38, w: 5.4, c: "#C42126" },
-        { a: 0.15, l: 35, w: 5.2, c: "#38bdf8" },
-        { a: 0.40, l: 31, w: 4.8, c: "#0ea5e9" },
-        { a: 0.68, l: 24, w: 4.2, c: "#0369a1" }
+        { a: -0.68, l: 28, w: 4.8, c1: "#082f49", c2: "#0369a1", c3: "#38bdf8" },
+        { a: -0.42, l: 36, w: 5.5, c1: "#0c4a6e", c2: "#0284c7", c3: "#7dd3fc" },
+        { a: -0.18, l: 42, w: 6.0, c1: "#0369a1", c2: "#0ea5e9", c3: "#bae6fd" },
+        { a: 0.0, l: 46, w: 6.4, c1: "#7f1d1d", c2: "#C42126", c3: "#f59e0b" },
+        { a: 0.18, l: 42, w: 6.0, c1: "#0369a1", c2: "#0ea5e9", c3: "#bae6fd" },
+        { a: 0.42, l: 36, w: 5.5, c1: "#0c4a6e", c2: "#0284c7", c3: "#7dd3fc" },
+        { a: 0.68, l: 28, w: 4.8, c1: "#082f49", c2: "#0369a1", c3: "#38bdf8" }
       ];
       tailPlumes.forEach(pl => {
         ctx.save();
         ctx.rotate(pl.a);
-        ctx.fillStyle = pl.c;
-        ctx.strokeStyle = "#0b152e";
-        ctx.lineWidth = Math.max(1.1, 1.5 * scale);
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(pl.l * 0.48 * scale, -pl.w * scale, pl.l * scale, 0);
-        ctx.quadraticCurveTo(pl.l * 0.48 * scale, pl.w * scale, 0, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        drawRealisticFeather(ctx, pl.l, pl.w, pl.c1, pl.c2, pl.c3);
         ctx.restore();
       });
       ctx.restore();
 
-      // 4. Smooth Continuous Serpentine Body Ribbon (No Overlapping Circles!)
+      // 4. Smooth 3D-Shaded Serpentine Body Ribbon with Overlapping Reptilian Scales
       const traceBodyPath = () => {
         ctx.beginPath();
         ctx.moveTo(segData[0].topX, segData[0].topY);
@@ -3519,111 +3413,167 @@
         ctx.closePath();
       };
 
-      // Base vibrant turquoise-blue body fill
       ctx.save();
       traceBodyPath();
-      ctx.fillStyle = "#0284c7";
+      ctx.fillStyle = "#082f49";
       ctx.fill();
-
-      // Clip interior markings cleanly inside the smooth dragon body
       ctx.clip();
 
-      // Upper turquoise highlight band along dorsal flank
-      ctx.beginPath();
-      ctx.moveTo(segData[0].topX, segData[0].topY);
-      for (let i = 1; i < total; i++) {
-        ctx.lineTo(segData[i].topX, segData[i].topY);
-      }
-      for (let i = total - 1; i >= 0; i--) {
+      // Per-segment cylindrical 3D lighting gradient (deep ocean underside -> sapphire -> luminous cyan ridge)
+      for (let i = 0; i < total - 1; i++) {
         const s = segData[i];
-        ctx.lineTo(s.x + s.nx * (s.r * 0.15), s.y + s.ny * (s.r * 0.15));
-      }
-      ctx.closePath();
-      ctx.fillStyle = "#0ea5e9";
-      ctx.fill();
+        const next = segData[i + 1];
+        const segGrad = ctx.createLinearGradient(s.topX, s.topY, s.botX, s.botY);
+        segGrad.addColorStop(0, "#7dd3fc");
+        segGrad.addColorStop(0.18, "#0ea5e9");
+        segGrad.addColorStop(0.52, "#0369a1");
+        segGrad.addColorStop(0.8, "#082f49");
+        segGrad.addColorStop(1, "#04182b");
 
-      // Smooth Continuous Cream/Gold Armored Underbelly
-      ctx.beginPath();
-      ctx.moveTo(segData[0].x - segData[0].nx * (segData[0].r * 0.22), segData[0].y - segData[0].ny * (segData[0].r * 0.22));
-      for (let i = 1; i < total; i++) {
-        const s = segData[i];
-        ctx.lineTo(s.x - s.nx * (s.r * 0.24), s.y - s.ny * (s.r * 0.24));
+        ctx.fillStyle = segGrad;
+        ctx.beginPath();
+        ctx.moveTo(s.topX, s.topY);
+        ctx.lineTo(next.topX, next.topY);
+        ctx.lineTo(next.botX, next.botY);
+        ctx.lineTo(s.botX, s.botY);
+        ctx.closePath();
+        ctx.fill();
       }
-      for (let i = total - 1; i >= 0; i--) {
-        ctx.lineTo(segData[i].botX, segData[i].botY);
-      }
-      ctx.closePath();
-      ctx.fillStyle = "#f4e6c8";
-      ctx.fill();
 
-      // Crisp Belly Plate Dividers
-      ctx.strokeStyle = "#926c44";
-      ctx.lineWidth = Math.max(1, 1.3 * scale);
+      // Overlapping Iridescent Reptilian Scales Texture along the Flanks
+      ctx.lineWidth = Math.max(0.8, 1.05 * scale);
       for (let i = 1; i < total - 2; i++) {
         const s = segData[i];
+        const scaleR = s.r * 0.32;
+        if (scaleR < 1.8) continue;
+
+        const rowOffsets = [0.58, 0.22, -0.08];
+        rowOffsets.forEach((off, rowIdx) => {
+          const sx = s.x + s.nx * (s.r * off);
+          const sy = s.y + s.ny * (s.r * off);
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(s.ang);
+          ctx.strokeStyle = rowIdx === 0 ? "rgba(186, 230, 253, 0.45)" : "rgba(8, 22, 46, 0.45)";
+          ctx.fillStyle = rowIdx === 0 ? "rgba(56, 189, 248, 0.25)" : "rgba(2, 132, 199, 0.22)";
+          ctx.beginPath();
+          ctx.arc(0, 0, scaleR, -Math.PI * 0.48, Math.PI * 0.48);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // Armored Shaded Ventral Scutes (Overlapping Ivory-to-Bronze Belly Plates)
+      for (let i = 0; i < total - 1; i++) {
+        const s = segData[i];
+        const next = segData[i + 1];
+        const vTopX = s.x - s.nx * (s.r * 0.26);
+        const vTopY = s.y - s.ny * (s.r * 0.26);
+        const nvTopX = next.x - next.nx * (next.r * 0.26);
+        const nvTopY = next.y - next.ny * (next.r * 0.26);
+
+        const bellyGrad = ctx.createLinearGradient(vTopX, vTopY, s.botX, s.botY);
+        bellyGrad.addColorStop(0, "#fef3c7");
+        bellyGrad.addColorStop(0.55, "#e6cca0");
+        bellyGrad.addColorStop(1, "#855b32");
+
+        ctx.fillStyle = bellyGrad;
         ctx.beginPath();
-        ctx.moveTo(s.x - s.nx * (s.r * 0.24), s.y - s.ny * (s.r * 0.24));
+        ctx.moveTo(vTopX, vTopY);
+        ctx.lineTo(nvTopX, nvTopY);
+        ctx.lineTo(next.botX, next.botY);
         ctx.lineTo(s.botX, s.botY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Scute overlap bevel shadow
+        ctx.strokeStyle = "rgba(92, 56, 24, 0.72)";
+        ctx.lineWidth = Math.max(0.9, 1.35 * scale);
+        ctx.beginPath();
+        ctx.moveTo(vTopX, vTopY);
+        ctx.quadraticCurveTo(
+          (vTopX + s.botX) * 0.5 + Math.cos(s.ang) * (s.r * 0.14),
+          (vTopY + s.botY) * 0.5 + Math.sin(s.ang) * (s.r * 0.14),
+          s.botX,
+          s.botY
+        );
         ctx.stroke();
       }
 
-      // Bold Aztec Crimson Diamond Flank Patterns (Ignite into Glowing Cyan Runes During Roar Charge)
+      // Inlaid Aztec Crimson & Bioluminescent Cyan Flank Runes
       for (let i = 2; i < total - 3; i += 2) {
         const s = segData[i];
-        const dSize = s.r * 0.46;
+        const dSize = s.r * 0.44;
         if (dSize < 2.2) continue;
 
         ctx.save();
-        ctx.translate(s.x + s.nx * (s.r * 0.24), s.y + s.ny * (s.r * 0.24));
+        ctx.translate(s.x + s.nx * (s.r * 0.22), s.y + s.ny * (s.r * 0.22));
         ctx.rotate(s.ang);
 
         ctx.beginPath();
         ctx.moveTo(dSize * 1.15, 0);
-        ctx.lineTo(0, -dSize * 0.72);
+        ctx.lineTo(0, -dSize * 0.68);
         ctx.lineTo(-dSize * 1.15, 0);
-        ctx.lineTo(0, dSize * 0.72);
+        ctx.lineTo(0, dSize * 0.68);
         ctx.closePath();
 
-        if (eyeFlare > 0.2 && i <= 12) {
+        if (eyeFlare > 0.2 && i <= 14) {
           ctx.fillStyle = "#38bdf8";
           ctx.shadowColor = "#38bdf8";
-          ctx.shadowBlur = 14 * eyeFlare;
+          ctx.shadowBlur = 16 * eyeFlare;
           ctx.fill();
           ctx.strokeStyle = "#ffffff";
           ctx.lineWidth = Math.max(1, 1.5 * scale);
           ctx.stroke();
         } else {
-          ctx.fillStyle = "#C42126";
+          const runeGrad = ctx.createLinearGradient(0, -dSize, 0, dSize);
+          runeGrad.addColorStop(0, "#ef4444");
+          runeGrad.addColorStop(1, "#7f1d1d");
+          ctx.fillStyle = runeGrad;
           ctx.fill();
-          ctx.strokeStyle = "#38bdf8";
-          ctx.lineWidth = Math.max(1, 1.3 * scale);
+          ctx.strokeStyle = "#7dd3fc";
+          ctx.lineWidth = Math.max(0.9, 1.2 * scale);
           ctx.stroke();
         }
         ctx.restore();
       }
 
+      // Dorsal Specular Sheen Highlight along the Upper Curve
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.35)";
+      ctx.lineWidth = Math.max(1.5, 3.0 * scale);
+      ctx.beginPath();
+      for (let i = 1; i < total - 2; i++) {
+        const s = segData[i];
+        const hx = s.x + s.nx * (s.r * 0.72);
+        const hy = s.y + s.ny * (s.r * 0.72);
+        if (i === 1) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.stroke();
+
       ctx.restore(); // End body clip
 
-      // Crisp continuous outer ink outline around the entire serpentine body
+      // Crisp dark ink outline around the entire serpentine body
       ctx.save();
       traceBodyPath();
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = Math.max(1.6, 2.5 * scale);
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = Math.max(1.5, 2.3 * scale);
       ctx.lineJoin = "round";
       ctx.stroke();
       ctx.restore();
 
-      // 5. Near-side Muscular Crimson Dragon Legs (Foreground)
+      // 5. Near-side Muscular Crimson Dragon Limbs (Foreground)
       if (segData[4] && segData[14]) {
-        drawCoatlLeg(ctx, segData[4].botX + segData[4].nx * 3, segData[4].botY + segData[4].ny * 3, segData[4].ang, scale * 1.0, flip, "#C42126", 0);
-        drawCoatlLeg(ctx, segData[14].botX + segData[14].nx * 3, segData[14].botY + segData[14].ny * 3, segData[14].ang, scale * 0.9, flip, "#C42126", 1.8);
+        drawCoatlLeg(ctx, segData[4].botX + segData[4].nx * 2.5, segData[4].botY + segData[4].ny * 2.5, segData[4].ang, scale * 1.0, flip, false, 0);
+        drawCoatlLeg(ctx, segData[14].botX + segData[14].nx * 2.5, segData[14].botY + segData[14].ny * 2.5, segData[14].ang, scale * 0.9, flip, false, 1.8);
       }
 
-      // 6. Heroic Video-Matched Coatl Dragon Head (Always Upright!)
+      // 6. Realistic 3D-Shaded Feathered Serpent Dragon Head
       ctx.save();
       ctx.translate(headX, headY);
       ctx.rotate(heading);
-      ctx.scale(scale * 1.28, scale * 1.28 * flip);
+      ctx.scale(scale * 1.32, scale * 1.32 * flip);
 
       if (sonicBoost > 0.05) {
         ctx.shadowColor = "#f97316";
@@ -3633,174 +3583,244 @@
         ctx.shadowBlur = 12 + eyeFlare * 18;
       }
 
-      // Swept-back Lush Turquoise & Royal-Blue Feather Mane / Crest
+      // Layered Realistic Barbed Feather Mane / Crest
       const flare = Math.max(eyeFlare, sonicBoost);
       const crestFeathers = [
-        { ang: -2.68 - flare * 0.14, len: 30 + flare * 9, w: 5.2, col: "#0369a1" },
-        { ang: -2.42 - flare * 0.12, len: 37 + flare * 12, w: 5.8, col: "#0ea5e9" },
-        { ang: -2.14 - flare * 0.08, len: 35 + flare * 11, w: 5.5, col: "#38bdf8" },
-        { ang: -1.86 - flare * 0.05, len: 30 + flare * 9, w: 5.0, col: "#0284c7" },
-        { ang: -1.58, len: 24 + flare * 6, w: 4.6, col: "#38bdf8" },
-        { ang: 2.48 + flare * 0.12, len: 22 + flare * 6, w: 4.5, col: "#0ea5e9" }
+        { ang: -2.72 - flare * 0.15, len: 33 + flare * 9, w: 5.2, c1: "#082f49", c2: "#0369a1", c3: "#38bdf8" },
+        { ang: -2.46 - flare * 0.12, len: 41 + flare * 12, w: 6.0, c1: "#0c4a6e", c2: "#0284c7", c3: "#7dd3fc" },
+        { ang: -2.18 - flare * 0.09, len: 39 + flare * 11, w: 5.8, c1: "#0369a1", c2: "#0ea5e9", c3: "#bae6fd" },
+        { ang: -1.90 - flare * 0.06, len: 33 + flare * 9, w: 5.2, c1: "#0c4a6e", c2: "#0284c7", c3: "#38bdf8" },
+        { ang: -1.62 - flare * 0.03, len: 26 + flare * 6, w: 4.5, c1: "#082f49", c2: "#0ea5e9", c3: "#7dd3fc" },
+        { ang: 2.50 + flare * 0.12, len: 25 + flare * 6, w: 4.6, c1: "#082f49", c2: "#0284c7", c3: "#38bdf8" },
+        { ang: 2.22 + flare * 0.08, len: 20 + flare * 5, w: 4.0, c1: "#7f1d1d", c2: "#C42126", c3: "#f59e0b" }
       ];
       crestFeathers.forEach(f => {
         ctx.save();
         ctx.rotate(f.ang);
-        ctx.fillStyle = f.col;
-        ctx.strokeStyle = "#0b152e";
-        ctx.lineWidth = 1.7;
-        ctx.beginPath();
-        ctx.moveTo(-2, 0);
-        ctx.quadraticCurveTo(f.len * 0.45, -f.w, f.len, 0);
-        ctx.quadraticCurveTo(f.len * 0.45, f.w, -2, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        drawRealisticFeather(ctx, f.len, f.w, f.c1, f.c2, f.c3);
         ctx.restore();
       });
 
       ctx.shadowBlur = 0;
-      const jawDrop = 3 + roarAmount * 8.5;
+      const jawDrop = 3.2 + roarAmount * 9.0;
 
-      // Long Wavy Bright-Blue Dragon Tongue
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 5.4;
+      // Deep Shadowed Inner Throat & Roof of Mouth
+      const mouthGrad = ctx.createLinearGradient(-4, 0, 22, 12 + jawDrop);
+      mouthGrad.addColorStop(0, "#1c0505");
+      mouthGrad.addColorStop(0.65, "#450a0a");
+      mouthGrad.addColorStop(1, "#7f1d1d");
+      ctx.fillStyle = mouthGrad;
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(25, 1);
+      ctx.lineTo(19, 11 + jawDrop);
+      ctx.lineTo(-4, 8 + jawDrop * 0.45);
+      ctx.closePath();
+      ctx.fill();
+
+      // Long Muscular Curling Cerulean Dragon Tongue with Forked Tip & Wet Specular Highlight
+      const tongueWave = Math.sin(wheelState.elapsed * 18) * 3.5;
       ctx.lineCap = "round";
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 5.6;
       ctx.beginPath();
-      ctx.moveTo(14, 4 + jawDrop * 0.35);
-      ctx.bezierCurveTo(25, 11 + jawDrop * 0.8, 32, 3 + jawDrop * 0.4, 42, 7 + Math.sin(wheelState.elapsed * 18) * 3.5);
+      ctx.moveTo(11, 4.5 + jawDrop * 0.35);
+      ctx.bezierCurveTo(23, 12 + jawDrop * 0.85, 31, 3 + jawDrop * 0.4, 41, 7 + tongueWave);
       ctx.stroke();
 
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 3.2;
+      const tongueGrad = ctx.createLinearGradient(11, 4, 42, 7);
+      tongueGrad.addColorStop(0, "#0369a1");
+      tongueGrad.addColorStop(0.5, "#0ea5e9");
+      tongueGrad.addColorStop(1, "#7dd3fc");
+      ctx.strokeStyle = tongueGrad;
+      ctx.lineWidth = 3.4;
       ctx.stroke();
 
-      // Dark Roaring Inner Mouth
-      ctx.fillStyle = "#3b0a0a";
-      ctx.beginPath();
-      ctx.moveTo(-2, 1);
-      ctx.lineTo(24, 1);
-      ctx.lineTo(19, 10 + jawDrop);
-      ctx.lineTo(-3, 7 + jawDrop * 0.4);
-      ctx.closePath();
-      ctx.fill();
-
-      // Golden-Tan Lower Jaw
-      ctx.fillStyle = "#e2a43b";
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 1.9;
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(-9, 5);
-      ctx.quadraticCurveTo(9, 17 + jawDrop, 24, 9 + jawDrop);
-      ctx.lineTo(18, 4 + jawDrop * 0.65);
-      ctx.quadraticCurveTo(6, 9 + jawDrop * 0.55, -5, 3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Lower Fang
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(15, 6 + jawDrop * 0.7);
-      ctx.lineTo(18, 0.5 + jawDrop * 0.55);
-      ctx.lineTo(20, 6.5 + jawDrop * 0.7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Upper Fangs
-      ctx.beginPath();
-      ctx.moveTo(16, 1.5);
-      ctx.lineTo(19.5, 9);
-      ctx.lineTo(13, 3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(8, 2);
-      ctx.lineTo(10.5, 7.5);
-      ctx.lineTo(5.5, 3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Sculpted Crimson Dragon Upper Head & Snout
-      ctx.fillStyle = "#C42126";
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 2.1;
-      ctx.beginPath();
-      ctx.moveTo(-16, -7);
-      ctx.quadraticCurveTo(-4, -18, 10, -13);
-      ctx.quadraticCurveTo(18, -11, 25, -7);
-      ctx.quadraticCurveTo(31, -3, 27, 3);
-      ctx.quadraticCurveTo(18, 5.5, 7, 3.5);
-      ctx.quadraticCurveTo(-8, 6.5, -16, -7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Snout Highlight & Flared Nostril
-      ctx.fillStyle = "#ef4444";
-      ctx.beginPath();
-      ctx.ellipse(15, -7.5, 6.5, 2.2, 0.25, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#450a0a";
-      ctx.beginPath();
-      ctx.ellipse(23.5, -3.5, 2.3, 1.2, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Fierce Emerald-Green Dragon Eye
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#0b152e";
+      // Forked tip & glossy tongue highlight
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-2, -7.5);
-      ctx.quadraticCurveTo(4.5, -12.5, 11.5, -6.5);
-      ctx.quadraticCurveTo(5.5, -1, -2, -5.5);
+      ctx.moveTo(39, 6.5 + tongueWave);
+      ctx.lineTo(44, 4.5 + tongueWave);
+      ctx.moveTo(39, 7.2 + tongueWave);
+      ctx.lineTo(44, 9.8 + tongueWave);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(15, 5 + jawDrop * 0.35);
+      ctx.quadraticCurveTo(25, 9.5 + jawDrop * 0.65, 34, 5.5 + jawDrop * 0.4);
+      ctx.stroke();
+
+      // 3D-Shaded Armored Golden-Ochre Lower Jaw
+      const jawGrad = ctx.createLinearGradient(0, 4, 10, 18 + jawDrop);
+      jawGrad.addColorStop(0, "#fef3c7");
+      jawGrad.addColorStop(0.5, "#d99b38");
+      jawGrad.addColorStop(1, "#784915");
+      ctx.fillStyle = jawGrad;
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 1.85;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(-10, 5);
+      ctx.bezierCurveTo(2, 16 + jawDrop, 15, 17 + jawDrop, 25, 9 + jawDrop);
+      ctx.lineTo(19, 4.2 + jawDrop * 0.68);
+      ctx.quadraticCurveTo(6, 9.5 + jawDrop * 0.55, -5, 3);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Emerald Iris & Sharp Pupil
-      ctx.fillStyle = eyeFlare > 0.15 ? "#4ade80" : "#16a34a";
+      // Curved Shaded Ivory Fangs (Lower & Upper Rows)
+      const drawFang = (bx, by, tx, ty, w) => {
+        const fGrad = ctx.createLinearGradient(bx, by, tx, ty);
+        fGrad.addColorStop(0, "#fef3c7");
+        fGrad.addColorStop(0.5, "#ffffff");
+        fGrad.addColorStop(1, "#cbd5e1");
+        ctx.fillStyle = fGrad;
+        ctx.strokeStyle = "#081024";
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(bx - w, by);
+        ctx.quadraticCurveTo((bx + tx) * 0.5 + w * 0.5, (by + ty) * 0.5, tx, ty);
+        ctx.quadraticCurveTo((bx + tx) * 0.5 - w * 0.2, (by + ty) * 0.5, bx + w, by);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      };
+
+      // Lower teeth
+      drawFang(17.5, 6.2 + jawDrop * 0.72, 19.8, 0.2 + jawDrop * 0.52, 2.2);
+      drawFang(11.5, 6.8 + jawDrop * 0.65, 13.0, 2.8 + jawDrop * 0.55, 1.5);
+      // Upper fangs & rear teeth
+      drawFang(19.5, 1.8, 21.8, 9.8, 2.4);
+      drawFang(13.0, 2.2, 14.5, 7.6, 1.8);
+      drawFang(7.5, 2.5, 8.6, 6.6, 1.4);
+
+      // 3D-Shaded Sculpted Crimson Dragon Cranium & Snout
+      const headGrad = ctx.createLinearGradient(-12, -18, 18, 8);
+      headGrad.addColorStop(0, "#f87171");
+      headGrad.addColorStop(0.28, "#dc2626");
+      headGrad.addColorStop(0.68, "#991b1b");
+      headGrad.addColorStop(1, "#450a0a");
+
+      ctx.fillStyle = headGrad;
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.arc(5.5, -6.2, 3.2, 0, Math.PI * 2);
+      ctx.moveTo(-17, -6);
+      ctx.bezierCurveTo(-9, -18, 2, -19, 11, -13);
+      ctx.bezierCurveTo(17, -12, 23, -10.5, 27.5, -6.5);
+      ctx.bezierCurveTo(32, -2.5, 30.5, 3, 25, 4);
+      ctx.bezierCurveTo(18, 5, 11, 3.2, 4, 4);
+      ctx.bezierCurveTo(-5, 6.5, -13, 3, -17, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle Sculpted Snout Ridge Scales & Warm Rim Highlight
+      ctx.strokeStyle = "rgba(254, 202, 202, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(4, -12.5);
+      ctx.quadraticCurveTo(16, -10.5, 25, -6.5);
+      ctx.stroke();
+
+      // Sculpted Cheekbone Plate
+      ctx.strokeStyle = "rgba(69, 10, 10, 0.65)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-5, -1.5);
+      ctx.quadraticCurveTo(3, 1.2, 10, -2.2);
+      ctx.stroke();
+
+      // Flared Reptilian Nostril + Energy Breath Mist when Charging
+      ctx.fillStyle = "#2b0505";
+      ctx.beginPath();
+      ctx.ellipse(24.2, -3.6, 2.6, 1.3, -0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+
+      if (eyeFlare > 0.1 || sonicBoost > 0.2) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(eyeFlare, sonicBoost) * 0.7;
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(25, -3.5);
+        ctx.quadraticCurveTo(32, -9, 38, -6 + Math.sin(wheelState.elapsed * 22) * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Recessed Orbital Shadow & Realistic Emerald Reptilian Eye
+      ctx.fillStyle = "rgba(30, 5, 5, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(5, -6.4, 8.8, 4.8, -0.1, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#0f172a";
+      // Eye Sclera
+      ctx.fillStyle = "#ecfdf5";
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(6.2, -6.2, 1.4, 0, Math.PI * 2);
+      ctx.moveTo(-2.5, -7.2);
+      ctx.quadraticCurveTo(4.5, -12.8, 12.2, -6.4);
+      ctx.quadraticCurveTo(5.8, -1.0, -2.5, -5.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Luminous Textured Emerald-Gold Iris
+      const irisGrad = ctx.createRadialGradient(5.6, -6.2, 0.5, 5.6, -6.2, 3.6);
+      irisGrad.addColorStop(0, "#bbf7d0");
+      irisGrad.addColorStop(0.45, eyeFlare > 0.15 ? "#4ade80" : "#16a34a");
+      irisGrad.addColorStop(1, "#064e3b");
+      ctx.fillStyle = irisGrad;
+      ctx.beginPath();
+      ctx.arc(5.6, -6.2, 3.5, 0, Math.PI * 2);
       ctx.fill();
 
+      // Vertical Dragon Slit Pupil
+      ctx.fillStyle = "#020617";
+      ctx.beginPath();
+      ctx.ellipse(5.9, -6.2, 0.95, 2.9, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dual Glossy Corneal Specular Catchlights
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(7.0, -7.2, 1.0, 0, Math.PI * 2);
+      ctx.arc(7.1, -7.4, 1.05, 0, Math.PI * 2);
+      ctx.arc(4.2, -5.1, 0.55, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fierce Angled Brow Ridge
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 2.4;
+      // Heavy Sculpted Brow Ridge (3D-shaded)
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 2.6;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-3.5, -9.2);
-      ctx.lineTo(12, -7.2);
+      ctx.moveTo(-4.0, -9.4);
+      ctx.quadraticCurveTo(4.5, -10.6, 12.8, -7.0);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(-2.5, -10.4);
+      ctx.quadraticCurveTo(4.5, -11.5, 11.5, -8.3);
       ctx.stroke();
 
       // Cinematic Horizontal Emerald-Green Eye Lens Flare
       if (eyeFlare > 0.05) {
         ctx.save();
-        ctx.translate(5.5, -6.2);
-        const flareW = 55 + eyeFlare * 85;
+        ctx.translate(5.6, -6.2);
+        const flareW = 58 + eyeFlare * 90;
         const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
         grad.addColorStop(0, "rgba(74, 222, 128, 0)");
-        grad.addColorStop(0.45, `rgba(74, 222, 128, ${eyeFlare * 0.92})`);
+        grad.addColorStop(0.44, `rgba(74, 222, 128, ${eyeFlare * 0.92})`);
         grad.addColorStop(0.5, `rgba(255, 255, 255, ${eyeFlare})`);
-        grad.addColorStop(0.55, `rgba(74, 222, 128, ${eyeFlare * 0.92})`);
+        grad.addColorStop(0.56, `rgba(74, 222, 128, ${eyeFlare * 0.92})`);
         grad.addColorStop(1, "rgba(74, 222, 128, 0)");
 
         ctx.fillStyle = grad;
@@ -3810,22 +3830,27 @@
 
         ctx.fillStyle = `rgba(187, 247, 208, ${eyeFlare})`;
         ctx.shadowColor = "#22c55e";
-        ctx.shadowBlur = 20;
+        ctx.shadowBlur = 22;
         ctx.beginPath();
         ctx.arc(0, 0, 4.8 + eyeFlare * 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // Aztec Golden-Tan Ear Spool Ornament
-      ctx.fillStyle = "#e2a43b";
-      ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 1.6;
+      // Metallic Aztec Gold & Turquoise Ear Medallion
+      const earGrad = ctx.createRadialGradient(-9.5, 0.2, 0.8, -8.5, 1.2, 4.8);
+      earGrad.addColorStop(0, "#fef08a");
+      earGrad.addColorStop(0.55, "#d97706");
+      earGrad.addColorStop(1, "#78350f");
+      ctx.fillStyle = earGrad;
+      ctx.strokeStyle = "#081024";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(-8.5, 1.2, 4.4, 0, Math.PI * 2);
+      ctx.arc(-8.5, 1.2, 4.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#7f1d1d";
+
+      ctx.fillStyle = "#0ea5e9";
       ctx.beginPath();
       ctx.arc(-8.5, 1.2, 1.9, 0, Math.PI * 2);
       ctx.fill();
@@ -3926,38 +3951,61 @@
         ctx.rotate(mid);
 
         const img = wheelState.houseImages.get(house.id);
-        const logoDist = radius * 0.68;
-        const logoSize = Math.max(22, Math.min(36, radius * 0.24));
+        const logoDist = radius * 0.70;
+        const medallionR = Math.max(15, Math.min(26, radius * 0.185));
 
         if (img && img.complete && img.naturalWidth > 0) {
           ctx.save();
           ctx.translate(logoDist, 0);
           ctx.rotate(Math.PI / 2);
+
+          // Crisp circular crest medallion so uploaded logos pop on any house color
+          ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+          ctx.shadowBlur = 6;
           ctx.beginPath();
-          ctx.arc(0, 0, logoSize * 0.56, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+          ctx.arc(0, 0, medallionR, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
           ctx.fill();
-          ctx.drawImage(img, -logoSize / 2, -logoSize / 2, logoSize, logoSize);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#F5B700";
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Clip inside medallion and draw uploaded house logo preserving aspect ratio
+          ctx.beginPath();
+          ctx.arc(0, 0, medallionR - 2, 0, Math.PI * 2);
+          ctx.clip();
+
+          const maxDraw = (medallionR - 3) * 2;
+          const aspect = img.naturalWidth / img.naturalHeight;
+          let drawW = maxDraw;
+          let drawH = maxDraw;
+          if (aspect > 1) {
+            drawH = maxDraw / aspect;
+          } else {
+            drawW = maxDraw * aspect;
+          }
+          ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
           ctx.restore();
         } else {
           ctx.save();
           ctx.translate(logoDist, 0);
           ctx.rotate(Math.PI / 2);
-          ctx.font = `${Math.round(logoSize * 0.72)}px sans-serif`;
+          ctx.font = `${Math.round(medallionR * 1.25)}px sans-serif`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(house.icon || "🏫", 0, 0);
           ctx.restore();
         }
 
-        // House name label
+        // House name label cleanly positioned between hub and crest medallion
         ctx.fillStyle = "#ffffff";
-        ctx.font = `800 ${Math.max(9, Math.round(radius * 0.082))}px Inter, sans-serif`;
+        ctx.font = `800 ${Math.max(9, Math.round(radius * 0.08))}px Inter, sans-serif`;
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
-        ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
         ctx.shadowBlur = 4;
-        ctx.fillText(house.name || "", radius * 0.48, 0);
+        ctx.fillText(house.name || "", radius * 0.47, 0);
         ctx.restore();
 
         // Golden rim peg at each slice boundary
@@ -3983,37 +4031,37 @@
         ctx.lineWidth = 1.8 + glow * 2.5;
         for (let i = 0; i < 8; i++) {
           const baseAng = (i / 8) * Math.PI * 2 + 0.25;
-          const crackLen = radius * (0.35 + glow * 0.65);
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          const midLen = crackLen * 0.5;
-          ctx.lineTo(
-            Math.cos(baseAng + 0.09) * midLen,
-            Math.sin(baseAng + 0.09) * midLen
-          );
-          ctx.lineTo(
-            Math.cos(baseAng - 0.05) * crackLen,
-            Math.sin(baseAng - 0.05) * crackLen
-          );
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      // Center Hub Medallion
-      const hubR = Math.max(18, radius * 0.17);
+      // Center Hub Medallion (Displays Campus Crest if Loaded)
+      const hubR = Math.max(22, radius * 0.19);
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.arc(0, 0, hubR, 0, Math.PI * 2);
       ctx.fillStyle = "#12234B";
       ctx.fill();
       ctx.lineWidth = 4;
-      ctx.strokeStyle = "#C42126";
+      ctx.strokeStyle = glow > 0.1 ? "#38bdf8" : "#C42126";
       ctx.stroke();
+      ctx.restore();
 
-      ctx.beginPath();
-      ctx.arc(0, 0, hubR * 0.65, 0, Math.PI * 2);
-      ctx.fillStyle = glow > 0.1 ? "#38bdf8" : "#F5B700";
-      ctx.fill();
+      const cImg = wheelState.campusLogoImg;
+      if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, hubR - 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.clip();
+        const size = (hubR - 3) * 2;
+        ctx.drawImage(cImg, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, hubR * 0.65, 0, Math.PI * 2);
+        ctx.fillStyle = glow > 0.1 ? "#38bdf8" : "#F5B700";
+        ctx.fill();
+      }
 
       ctx.restore(); // End wheel translation
 
