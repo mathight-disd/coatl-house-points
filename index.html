@@ -113,7 +113,7 @@
       overflow-x: hidden;
     }
     #wheel-stage-wrapper {
-      background: radial-gradient(circle at center, #1c356d 0%, #12234B 55%, #070e20 100%);
+      background: radial-gradient(circle at center, #0a162c 0%, #050a18 60%, #02040a 100%);
     }
   </style>
 </head>
@@ -204,6 +204,16 @@
             <code id="status-error-code" class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-mono text-[11px]"></code>
           </p>
           <p id="status-error-hint" class="mt-0.5 text-rose-800"></p>
+          <div id="status-error-actions" class="hidden mt-2 flex flex-wrap items-center gap-2">
+            <button id="copy-auth-domain-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] shadow-sm transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span id="copy-auth-domain-label">Copy Domain</span>
+            </button>
+            <button id="preview-wheel-from-banner-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#12234B] hover:bg-[#1c356d] text-white font-bold text-[11px] shadow-sm transition-colors">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#F5B700]"></i>
+              <span>Preview Coatl Wheel Anyway</span>
+            </button>
+          </div>
         </div>
       </div>
       <button id="dismiss-error-banner-btn" type="button" class="p-1 rounded-lg text-rose-600 hover:bg-rose-100 transition-colors shrink-0" title="Dismiss">
@@ -1149,1131 +1159,18 @@
       winnerIndex: -1,
       lastTickSlice: -1,
       swellPlayed: false,
+      roarPlayed: false,
       houseImages: new Map(), // houseId -> HTMLImageElement
       shards: [],
       particles: [],
       confetti: [],
       shockwaves: [],
+      speedLines: [],
+      stars: [],
       coatlTrail: [],
       coatlPos: { x: 0, y: 0, z: 1, angle: 0, scale: 1 }
     };
-
-    // ==================== UTILITY HELPERS ====================
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function normalizeText(str) {
-      return String(str ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim();
-    }
-
-    function getStudentFullName(student) {
-      if (!student) return "Unknown Student";
-      const full = `${student.firstName || ""} ${student.lastName || ""}`.trim();
-      return full || student.studentId || "Unknown Student";
-    }
-
-    function getHouseById(houseId) {
-      return state.houses.find(h => h.id === houseId) || {
-        id: houseId || "",
-        name: "Unassigned",
-        color: "#64748b",
-        icon: "🏫",
-        motto: "",
-        logoDataUrl: "",
-        totalPoints: 0
-      };
-    }
-
-    function getHouseLogoSrc(house) {
-      return house?.logoDataUrl || house?.logoUrl || "";
-    }
-
-    function renderHouseLogoMarkup(house, imgClasses = "w-10 h-10", emojiClasses = "text-2xl") {
-      const src = getHouseLogoSrc(house);
-      if (src) {
-        return `<img src="${escapeHtml(src)}" alt="${escapeHtml(house.name)} logo" class="${imgClasses} object-contain rounded-lg select-none" />`;
-      }
-      return `<span class="${emojiClasses} leading-none select-none">${escapeHtml(house?.icon || "🏫")}</span>`;
-    }
-
-    function formatRelativeTime(ts) {
-      if (!ts) return "Just now";
-      const date = typeof ts.toDate === "function" ? ts.toDate() : new Date(ts);
-      const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-      if (diffSec < 60) return "Just now";
-      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-      return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    }
-
-    function resizeImageToDataUrl(file, maxSize = 256) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Could not read image file."));
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("Invalid image file."));
-          img.onload = () => {
-            let { width, height } = img;
-            if (width > maxSize || height > maxSize) {
-              if (width > height) {
-                height = Math.round((height * maxSize) / width);
-                width = maxSize;
-              } else {
-                width = Math.round((width * maxSize) / height);
-                height = maxSize;
-              }
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, width);
-            canvas.height = Math.max(1, height);
-            const ctx = canvas.getContext("2d");
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-            let dataUrl = canvas.toDataURL("image/png");
-            resolve(dataUrl);
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    // ==================== CAMPUS LOGO RENDERING (DUAL-MODE + FAVICON) ====================
-    function updateFavicon(url) {
-      const link = document.getElementById("dynamic-favicon");
-      if (!link) return;
-      link.href = url || DEFAULT_FAVICON_URL;
-    }
-
-    function mountCampusLogoInContainer(containerEl) {
-      if (!containerEl) return;
-      const src = state.campusLogoDataUrl || LOCAL_CAMPUS_LOGO_PATH;
-      containerEl.innerHTML = "";
-
-      const img = document.createElement("img");
-      img.src = src;
-      img.alt = "Edwin J. Kiest Coatls Logo";
-      img.className = "w-full h-full object-contain rounded-full select-none";
-
-      img.addEventListener("load", () => {
-        updateFavicon(state.campusLogoDataUrl || LOCAL_CAMPUS_LOGO_PATH);
-      });
-
-      img.addEventListener("error", () => {
-        containerEl.innerHTML = FALLBACK_COATL_SVG;
-        if (!state.campusLogoDataUrl) {
-          updateFavicon(DEFAULT_FAVICON_URL);
-        }
-      });
-
-      containerEl.appendChild(img);
-    }
-
-    function renderCampusLogos() {
-      mountCampusLogoInContainer(document.getElementById("header-campus-logo"));
-      mountCampusLogoInContainer(document.getElementById("tv-campus-logo"));
-      mountCampusLogoInContainer(document.getElementById("settings-campus-logo-preview"));
-
-      const removeBtn = document.getElementById("remove-campus-logo-btn");
-      if (removeBtn) {
-        removeBtn.classList.toggle("hidden", !state.campusLogoDataUrl);
-      }
-    }
-
-    // ==================== TOASTS & ERROR BANNER ====================
-    function showToast(title, message, type = "success") {
-      const container = document.getElementById("toast-container");
-      const colors = {
-        success: "bg-emerald-600 text-white",
-        error: "bg-[#C42126] text-white",
-        warning: "bg-amber-500 text-white",
-        info: "bg-[#12234B] text-white"
-      };
-      const toast = document.createElement("div");
-      toast.className = `pointer-events-auto rounded-2xl shadow-lg px-4 py-3 flex items-start gap-3 pop-in ${colors[type] || colors.info}`;
-      toast.innerHTML = `
-        <div class="flex-1 min-w-0">
-          <p class="text-xs font-extrabold tracking-wide">${escapeHtml(title)}</p>
-          <p class="text-xs opacity-95 mt-0.5">${escapeHtml(message)}</p>
-        </div>
-      `;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = "0";
-        toast.style.transform = "translateY(-6px)";
-        toast.style.transition = "all 0.25s ease";
-        setTimeout(() => toast.remove(), 260);
-      }, 3600);
-    }
-
-    function showErrorBanner(title, err) {
-      const code = err?.code || "error";
-      const msg = err?.message || String(err || "Unknown error");
-      let hint = msg;
-
-      if (code === "auth/unauthorized-domain") {
-        hint = `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains.`;
-      } else if (code === "auth/popup-blocked") {
-        hint = "Your browser blocked the sign-in pop-up. Allow pop-ups or wait for redirect sign-in.";
-      } else if (code === "auth/operation-not-allowed") {
-        hint = "Enable Google Sign-In under Firebase Console → Authentication → Sign-in method.";
-      } else if (code === "permission-denied") {
-        hint = `Your Firestore Security Rules rejected this write. Make sure you are signed in with an authorized school email domain. (${msg})`;
-      }
-
-      document.getElementById("status-error-title").textContent = title;
-      document.getElementById("status-error-code").textContent = code;
-      document.getElementById("status-error-hint").textContent = hint;
-      document.getElementById("status-error-banner").classList.remove("hidden");
-    }
-
-    function hideErrorBanner() {
-      document.getElementById("status-error-banner").classList.add("hidden");
-    }
-
-    function handleFirestoreError(err, actionLabel) {
-      console.error(`Firestore error (${actionLabel}):`, err);
-      showErrorBanner(`Could not ${actionLabel}`, err);
-      showToast("Database Error", `Could not ${actionLabel}. Check the banner above.`, "error");
-    }
-
-    // ==================== AUTHENTICATION ====================
-    function requireSignedIn() {
-      if (!state.user) {
-        showToast("Staff Sign-In Required", "Please click 'Sign in with Google' in the top right first.", "warning");
-        return false;
-      }
-      return true;
-    }
-
-    async function handleGoogleSignIn() {
-      hideErrorBanner();
-      try {
-        await signInWithPopup(auth, googleProvider);
-      } catch (err) {
-        console.error("Google Sign-In error:", err);
-        if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
-          try {
-            await signInWithRedirect(auth, googleProvider);
-            return;
-          } catch (redirErr) {
-            showErrorBanner("Google Sign-In Failed", redirErr);
-            return;
-          }
-        }
-        if (err?.code !== "auth/popup-closed-by-user") {
-          showErrorBanner("Google Sign-In Failed", err);
-        }
-      }
-    }
-
-    async function handleGoogleSignOut() {
-      try {
-        await signOut(auth);
-        showToast("Signed Out", "You are now in View-Only mode.", "info");
-      } catch (err) {
-        showErrorBanner("Sign Out Failed", err);
-      }
-    }
-
-    function updateAuthUI() {
-      const signInBtn = document.getElementById("google-signin-btn");
-      const profilePill = document.getElementById("user-profile-pill");
-      const viewOnlyBanner = document.getElementById("view-only-banner");
-      const authBadge = document.getElementById("auth-status-badge");
-
-      if (state.user) {
-        signInBtn.classList.add("hidden");
-        profilePill.classList.remove("hidden");
-        profilePill.classList.add("flex");
-        if (!state.displayMode) viewOnlyBanner.classList.add("hidden");
-
-        document.getElementById("header-user-name").textContent = state.user.displayName || "Staff Member";
-        document.getElementById("header-user-email").textContent = state.user.email || "";
-        authBadge.textContent = "Staff Signed In";
-        authBadge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
-
-        const teacherInput = document.getElementById("teacher-name-input");
-        if (teacherInput && !teacherInput.value.trim() && state.user.displayName) {
-          teacherInput.value = state.user.displayName;
-        }
-      } else {
-        signInBtn.classList.remove("hidden");
-        profilePill.classList.add("hidden");
-        profilePill.classList.remove("flex");
-        if (!state.displayMode) viewOnlyBanner.classList.remove("hidden");
-
-        authBadge.textContent = "View-Only";
-        authBadge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15";
-      }
-
-      updateSeedBanners();
-    }
-
-    // ==================== FIRESTORE REAL-TIME SYNC & CRUD ====================
-    function setSyncStatus(connected, label) {
-      const dot = document.getElementById("sync-dot");
-      const text = document.getElementById("sync-status");
-      text.textContent = label;
-      dot.className = connected
-        ? "w-2 h-2 rounded-full bg-emerald-400"
-        : "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
-    }
-
-    function startFirestoreSync() {
-      // 1. Campus Branding Logo
-      onSnapshot(
-        doc(db, "settings", "branding"),
-        (snap) => {
-          state.campusLogoDataUrl = snap.exists() ? (snap.data()?.logoDataUrl || "") : "";
-          renderCampusLogos();
-        },
-        (err) => console.warn("Branding listener error:", err)
-      );
-
-      // 2. Houses
-      onSnapshot(
-        collection(db, "houses"),
-        (snap) => {
-          state.houses = snap.docs.map(d => ({
-            id: d.id,
-            name: d.data().name || "House",
-            color: d.data().color || "#2563eb",
-            icon: d.data().icon || "🏫",
-            motto: d.data().motto || "",
-            logoDataUrl: d.data().logoDataUrl || d.data().logoUrl || "",
-            totalPoints: Number(d.data().totalPoints) || 0
-          }));
-          setSyncStatus(true, "Live Sync");
-          preloadWheelHouseImages();
-          renderAll();
-        },
-        (err) => {
-          setSyncStatus(false, "Sync Error");
-          handleFirestoreError(err, "sync houses");
-        }
-      );
-
-      // 3. Students (5-field schema)
-      onSnapshot(
-        collection(db, "students"),
-        (snap) => {
-          state.students = snap.docs.map(d => {
-            const data = d.data();
-            return {
-              studentId: String(data.studentId || d.id),
-              lastName: String(data.lastName || ""),
-              firstName: String(data.firstName || ""),
-              section: String(data.section || ""),
-              houseId: String(data.houseId || "")
-            };
-          });
-          if (state.selectedStudent) {
-            const refreshed = state.students.find(s => s.studentId === state.selectedStudent.studentId);
-            if (refreshed) state.selectedStudent = refreshed;
-          }
-          renderAll();
-        },
-        (err) => handleFirestoreError(err, "sync students")
-      );
-
-      // 4. Point Awards Feed
-      const awardsQuery = query(collection(db, "pointAwards"), orderBy("createdAt", "desc"), limit(60));
-      onSnapshot(
-        awardsQuery,
-        (snap) => {
-          state.pointAwards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          renderFeed();
-          lucide.createIcons();
-        },
-        (err) => handleFirestoreError(err, "sync point awards")
-      );
-    }
-
-    async function initializeRonClarkHouses() {
-      if (!requireSignedIn()) return;
-      try {
-        const existingNormalized = new Set(state.houses.map(h => normalizeText(h.name)));
-        const batch = writeBatch(db);
-        let added = 0;
-
-        for (const h of RON_CLARK_HOUSES) {
-          if (!existingNormalized.has(normalizeText(h.name))) {
-            const newRef = doc(collection(db, "houses"));
-            batch.set(newRef, { ...h });
-            added++;
-          }
-        }
-
-        if (added === 0) {
-          showToast("Already Set Up", "All 8 Ron Clark Academy Houses are already in your database.", "info");
-          return;
-        }
-
-        await batch.commit();
-        showToast("8 Houses Initialized!", `Added ${added} Ron Clark Academy house${added === 1 ? "" : "s"}.`);
-      } catch (err) {
-        handleFirestoreError(err, "initialize 8 Ron Clark houses");
-      }
-    }
-
-    async function saveHouse({ id, name, motto, icon, color }) {
-      if (!requireSignedIn()) return false;
-      try {
-        if (id) {
-          await updateDoc(doc(db, "houses", id), {
-            name: name.trim(),
-            motto: motto.trim(),
-            icon: icon.trim() || "🏫",
-            color
-          });
-          showToast("House Updated", `${name.trim()} saved.`);
-        } else {
-          await addDoc(collection(db, "houses"), {
-            name: name.trim(),
-            motto: motto.trim(),
-            icon: icon.trim() || "🏫",
-            color,
-            logoDataUrl: "",
-            totalPoints: 0
-          });
-          showToast("House Created", `${name.trim()} added.`);
-        }
-        return true;
-      } catch (err) {
-        handleFirestoreError(err, "save house");
-        return false;
-      }
-    }
-
-    async function uploadHouseLogo(houseId, file) {
-      if (!requireSignedIn()) return;
-      try {
-        const dataUrl = await resizeImageToDataUrl(file, 256);
-        await updateDoc(doc(db, "houses", houseId), { logoDataUrl: dataUrl });
-        showToast("Logo Uploaded!", "House crest synced across all devices.");
-      } catch (err) {
-        handleFirestoreError(err, "upload house logo");
-      }
-    }
-
-    async function removeHouseLogo(houseId) {
-      if (!requireSignedIn()) return;
-      try {
-        await updateDoc(doc(db, "houses", houseId), { logoDataUrl: "" });
-        showToast("Logo Removed", "House reverted to fallback emoji.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "remove house logo");
-      }
-    }
-
-    async function resetHousePoints(houseId) {
-      if (!requireSignedIn()) return;
-      try {
-        await updateDoc(doc(db, "houses", houseId), { totalPoints: 0 });
-        showToast("Points Reset", "House total reset to 0.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "reset house points");
-      }
-    }
-
-    async function deleteHouse(houseId) {
-      if (!requireSignedIn()) return;
-      try {
-        await deleteDoc(doc(db, "houses", houseId));
-        showToast("House Deleted", "House removed from database.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "delete house");
-      }
-    }
-
-    async function uploadCampusLogo(file) {
-      if (!requireSignedIn()) return;
-      try {
-        const dataUrl = await resizeImageToDataUrl(file, 256);
-        await setDoc(doc(db, "settings", "branding"), { logoDataUrl: dataUrl }, { merge: true });
-        showToast("Campus Logo Synced!", "Updated header, TV mode, and favicon for all staff.");
-      } catch (err) {
-        handleFirestoreError(err, "upload campus logo");
-      }
-    }
-
-    async function removeCampusLogo() {
-      if (!requireSignedIn()) return;
-      try {
-        await setDoc(doc(db, "settings", "branding"), { logoDataUrl: "" }, { merge: true });
-        showToast("Campus Logo Reset", "Reverted to default Edwin J. Kiest Coatls logo.", "info");
-      } catch (err) {
-        handleFirestoreError(err, "reset campus logo");
-      }
-    }
-
-    async function saveStudent(studentObj, originalStudentId = null) {
-      if (!requireSignedIn()) return null;
-      try {
-        const clean = {
-          studentId: studentObj.studentId.trim(),
-          lastName: studentObj.lastName.trim(),
-          firstName: studentObj.firstName.trim(),
-          section: studentObj.section.trim(),
-          houseId: studentObj.houseId
-        };
-        if (originalStudentId && originalStudentId !== clean.studentId) {
-          const batch = writeBatch(db);
-          batch.delete(doc(db, "students", originalStudentId));
-          batch.set(doc(db, "students", clean.studentId), clean);
-          await batch.commit();
-        } else {
-          await setDoc(doc(db, "students", clean.studentId), clean);
-        }
-        return clean;
-      } catch (err) {
-        handleFirestoreError(err, "save student");
-        return null;
-      }
-    }
-
-    async function deleteStudent(studentId) {
-      if (!requireSignedIn()) return;
-      try {
-        await deleteDoc(doc(db, "students", studentId));
-        if (state.selectedStudent?.studentId === studentId) clearSelectedStudent();
-        showToast("Student Removed", `ID ${studentId} deleted.`, "info");
-      } catch (err) {
-        handleFirestoreError(err, "delete student");
-      }
-    }
-
-    async function awardPointsToStudent({ student, points, reason, note, teacherName }) {
-      if (!requireSignedIn()) return false;
-      const house = getHouseById(student.houseId);
-      if (!house.id) {
-        showToast("No House Assigned", "Assign this student to a house first.", "warning");
-        return false;
-      }
-
-      try {
-        const cleanTeacher = teacherName.trim() || state.user?.displayName || "Staff";
-        localStorage.setItem("coatl_teacher_name", cleanTeacher);
-
-        const batch = writeBatch(db);
-        const houseRef = doc(db, "houses", house.id);
-        const awardRef = doc(collection(db, "pointAwards"));
-
-        batch.update(houseRef, { totalPoints: increment(points) });
-        batch.set(awardRef, {
-          studentId: student.studentId,
-          studentName: getStudentFullName(student),
-          section: student.section || "",
-          houseId: house.id,
-          houseName: house.name,
-          houseColor: house.color,
-          points,
-          reason,
-          note: note.trim(),
-          awardedBy: cleanTeacher,
-          awardedByEmail: state.user?.email || "",
-          createdAt: serverTimestamp()
-        });
-
-        await batch.commit();
-        showToast(`+${points} Points to ${house.name}!`, `${getStudentFullName(student)} earned points for ${reason}.`);
-        return true;
-      } catch (err) {
-        handleFirestoreError(err, "award points");
-        return false;
-      }
-    }
-
-    // ==================== HIGH-ACCURACY 1D BARCODE SCANNING & LOOKUP ====================
-    function normalizeScannedBarcode(raw) {
-      return String(raw || "")
-        .trim()
-        .replace(/^\*+|\*+$/g, "")
-        .trim();
-    }
-
-    function playScanBeep() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(1180, ctx.currentTime);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.11);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.12);
-        osc.onended = () => ctx.close().catch(() => {});
-      } catch (_) {}
-    }
-
-    async function detectNativeBarcodeSupport() {
-      if (!("BarcodeDetector" in window)) return false;
-      try {
-        const supported = await window.BarcodeDetector.getSupportedFormats();
-        return Array.isArray(supported) && (supported.includes("code_128") || supported.includes("code_39"));
-      } catch (_) {
-        return false;
-      }
-    }
-
-    function triggerScanFeedback(rawCode) {
-      const cleanId = normalizeScannedBarcode(rawCode);
-      if (!cleanId) return;
-
-      const now = Date.now();
-      if (cleanId === scannerState.lastScanText && now - scannerState.lastScanTime < 2200) return;
-      scannerState.lastScanText = cleanId;
-      scannerState.lastScanTime = now;
-
-      playScanBeep();
-      if (navigator.vibrate) navigator.vibrate(70);
-
-      const reticle = document.getElementById("scanner-reticle");
-      if (reticle) {
-        reticle.classList.add("reticle-locked");
-        setTimeout(() => reticle.classList.remove("reticle-locked"), 550);
-      }
-
-      const pill = document.getElementById("last-scan-pill");
-      const valEl = document.getElementById("last-scan-value");
-      if (pill && valEl) {
-        valEl.textContent = cleanId;
-        pill.classList.remove("hidden");
-        pill.classList.add("flex");
-      }
-
-      document.getElementById("manual-id-input").value = cleanId;
-      handleStudentLookup(cleanId);
-    }
-
-    async function populateCameraList() {
-      const wrap = document.getElementById("camera-select-wrap");
-      const select = document.getElementById("camera-select");
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const videoDevices = devices.filter(d => d.kind === "videoinput");
-        if (videoDevices.length <= 1) {
-          wrap.classList.add("hidden");
-          return;
-        }
-        const activeId = scannerState.activeTrack?.getSettings?.().deviceId || scannerState.selectedDeviceId;
-        select.innerHTML = videoDevices.map((d, idx) => {
-          const label = d.label || `Camera ${idx + 1}`;
-          const selected = d.deviceId === activeId ? "selected" : "";
-          return `<option value="${escapeHtml(d.deviceId)}" ${selected}>${escapeHtml(label)}</option>`;
-        }).join("");
-        wrap.classList.remove("hidden");
-      } catch (_) {
-        wrap.classList.add("hidden");
-      }
-    }
-
-    async function applyTrackCapabilities(track) {
-      scannerState.activeTrack = track || null;
-      scannerState.torchOn = false;
-
-      const zoomWrap = document.getElementById("camera-zoom-wrap");
-      const zoomSlider = document.getElementById("camera-zoom-slider");
-      const zoomVal = document.getElementById("camera-zoom-value");
-      const torchBtn = document.getElementById("camera-torch-btn");
-      const torchLabel = document.getElementById("camera-torch-label");
-
-      zoomWrap.classList.add("hidden");
-      torchBtn.classList.add("hidden");
-      torchLabel.textContent = "Flash Off";
-
-      if (!track || typeof track.getCapabilities !== "function") return;
-      const caps = track.getCapabilities();
-
-      if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
-        try {
-          await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
-        } catch (_) {}
-      }
-
-      if (caps.zoom && typeof caps.zoom.min === "number" && typeof caps.zoom.max === "number" && caps.zoom.max > caps.zoom.min) {
-        const min = caps.zoom.min;
-        const max = Math.min(caps.zoom.max, 5);
-        const step = caps.zoom.step || 0.1;
-        const preferred = Math.min(max, Math.max(min, 1.6));
-        zoomSlider.min = String(min);
-        zoomSlider.max = String(max);
-        zoomSlider.step = String(step);
-        zoomSlider.value = String(preferred);
-        zoomVal.textContent = `${Number(preferred).toFixed(1)}x`;
-        zoomWrap.classList.remove("hidden");
-        try {
-          await track.applyConstraints({ advanced: [{ zoom: preferred }] });
-        } catch (_) {}
-      }
-
-      if (caps.torch) {
-        torchBtn.classList.remove("hidden");
-      }
-    }
-
-    async function startNativeEngine() {
-      const video = document.getElementById("scanner-video");
-      const cropCanvas = document.getElementById("scanner-crop-canvas");
-      const quaggaTarget = document.getElementById("quagga-target");
-      quaggaTarget.classList.add("hidden");
-      video.classList.remove("hidden");
-
-      const baseVideoConstraints = scannerState.selectedDeviceId
-        ? {
-            deviceId: { exact: scannerState.selectedDeviceId },
-            width: { ideal: 1920, min: 1280 },
-            height: { ideal: 1080, min: 720 }
-          }
-        : {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1920, min: 1280 },
-            height: { ideal: 1080, min: 720 }
-          };
-
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: baseVideoConstraints, audio: false });
-      } catch (_) {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: scannerState.selectedDeviceId
-            ? { deviceId: { exact: scannerState.selectedDeviceId } }
-            : { facingMode: { ideal: "environment" } },
-          audio: false
-        });
-      }
-
-      scannerState.stream = stream;
-      video.srcObject = stream;
-      await video.play();
-
-      const track = stream.getVideoTracks()[0];
-      await applyTrackCapabilities(track);
-      await populateCameraList();
-
-      scannerState.detector = new window.BarcodeDetector({
-        formats: ["code_128", "code_39", "code_93", "codabar", "itf", "ean_13", "ean_8", "upc_a", "upc_e", "qr_code"]
-      });
-
-      const ctx = cropCanvas.getContext("2d", { willReadFrequently: true });
-
-      const scanLoop = async (ts) => {
-        if (!scannerState.running || scannerState.engine !== "native") return;
-        if (ts - scannerState.lastFrameTime >= 85 && video.readyState >= 2 && video.videoWidth > 0) {
-          scannerState.lastFrameTime = ts;
-          try {
-            const vw = video.videoWidth;
-            const vh = video.videoHeight;
-            const cw = Math.round(vw * 0.84);
-            const ch = Math.round(vh * 0.36);
-            const sx = Math.round((vw - cw) / 2);
-            const sy = Math.round((vh - ch) / 2);
-
-            if (cropCanvas.width !== cw || cropCanvas.height !== ch) {
-              cropCanvas.width = cw;
-              cropCanvas.height = ch;
-            }
-            ctx.drawImage(video, sx, sy, cw, ch, 0, 0, cw, ch);
-
-            const barcodes = await scannerState.detector.detect(cropCanvas);
-            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-              triggerScanFeedback(barcodes[0].rawValue);
-            }
-          } catch (_) {}
-        }
-        scannerState.rafId = requestAnimationFrame(scanLoop);
-      };
-
-      scannerState.rafId = requestAnimationFrame(scanLoop);
-    }
-
-    async function startQuaggaEngine() {
-      if (typeof window.Quagga === "undefined") {
-        throw new Error("Quagga2 1D barcode library failed to load. Please refresh the page.");
-      }
-
-      const video = document.getElementById("scanner-video");
-      const quaggaTarget = document.getElementById("quagga-target");
-      video.classList.add("hidden");
-      quaggaTarget.classList.remove("hidden");
-      quaggaTarget.innerHTML = "";
-
-      const constraints = scannerState.selectedDeviceId
-        ? {
-            deviceId: scannerState.selectedDeviceId,
-            width: { ideal: 1920, min: 1280 },
-            height: { ideal: 1080, min: 720 }
-          }
-        : {
-            facingMode: "environment",
-            width: { ideal: 1920, min: 1280 },
-            height: { ideal: 1080, min: 720 }
-          };
-
-      await new Promise((resolve, reject) => {
-        window.Quagga.init(
-          {
-            inputStream: {
-              name: "Live",
-              type: "LiveStream",
-              target: quaggaTarget,
-              constraints,
-              area: { top: "25%", right: "8%", left: "8%", bottom: "25%" }
-            },
-            locator: {
-              patchSize: "medium",
-              halfSample: false
-            },
-            numOfWorkers: navigator.hardwareConcurrency ? Math.min(4, navigator.hardwareConcurrency) : 2,
-            frequency: 12,
-            decoder: {
-              readers: [
-                "code_128_reader",
-                "code_39_reader",
-                "code_39_vin_reader",
-                "codabar_reader",
-                "i2of5_reader",
-                "ean_reader",
-                "upc_reader"
-              ]
-            },
-            locate: true
-          },
-          (err) => {
-            if (err) reject(err);
-            else resolve();
-          }
-        );
-      });
-
-      scannerState.pendingQuaggaCode = "";
-      scannerState.pendingQuaggaTime = 0;
-
-      scannerState.quaggaDetectedHandler = (result) => {
-        const raw = result?.codeResult?.code;
-        const clean = normalizeScannedBarcode(raw);
-        if (!clean || clean.length < 3) return;
-
-        const now = Date.now();
-        if (clean === scannerState.pendingQuaggaCode && now - scannerState.pendingQuaggaTime <= 800) {
-          scannerState.pendingQuaggaCode = "";
-          scannerState.pendingQuaggaTime = 0;
-          triggerScanFeedback(clean);
-        } else {
-          scannerState.pendingQuaggaCode = clean;
-          scannerState.pendingQuaggaTime = now;
-        }
-      };
-
-      window.Quagga.onDetected(scannerState.quaggaDetectedHandler);
-      window.Quagga.start();
-
-      const track = window.Quagga.CameraAccess?.getActiveTrack?.() || null;
-      await applyTrackCapabilities(track);
-      await populateCameraList();
-    }
-
-    async function startCameraScanner(preferredEngine = null) {
-      const errorBox = document.getElementById("camera-error");
-      const errorMsg = document.getElementById("camera-error-msg");
-      errorBox.classList.add("hidden");
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        errorMsg.textContent = "Camera API unavailable. Make sure you are on HTTPS and using a modern browser.";
-        errorBox.classList.remove("hidden");
-        return;
-      }
-
-      if (scannerState.running) {
-        await stopCameraScanner();
-      }
-
-      scannerState.nativeSupported = await detectNativeBarcodeSupport();
-      if (preferredEngine === "native" && scannerState.nativeSupported) {
-        scannerState.engine = "native";
-      } else if (preferredEngine === "quagga") {
-        scannerState.engine = "quagga";
-      } else {
-        scannerState.engine = scannerState.nativeSupported ? "native" : "quagga";
-      }
-
-      document.getElementById("camera-placeholder").classList.add("hidden");
-      document.getElementById("start-camera-btn").classList.add("hidden");
-      document.getElementById("stop-camera-btn").classList.remove("hidden");
-      document.getElementById("scanner-overlay").classList.remove("hidden");
-      document.getElementById("camera-controls-bar").classList.remove("hidden");
-      document.getElementById("scanner-engine-badge").textContent =
-        scannerState.engine === "native" ? "Native 1D Engine" : "Quagga2 1D Engine";
-      document.getElementById("switch-engine-btn").classList.toggle("hidden", !scannerState.nativeSupported);
-
-      scannerState.running = true;
-
-      try {
-        if (scannerState.engine === "native") {
-          await startNativeEngine();
-        } else {
-          await startQuaggaEngine();
-        }
-        lucide.createIcons();
-      } catch (err) {
-        console.error("Camera scanner error:", err);
-        await stopCameraScanner();
-        errorMsg.textContent = "Camera access denied or unavailable. Make sure you are on HTTPS and allowed camera permissions.";
-        errorBox.classList.remove("hidden");
-      }
-    }
-
-    async function stopCameraScanner() {
-      scannerState.running = false;
-      if (scannerState.rafId) {
-        cancelAnimationFrame(scannerState.rafId);
-        scannerState.rafId = null;
-      }
-
-      if (scannerState.quaggaDetectedHandler && typeof window.Quagga !== "undefined") {
-        try {
-          window.Quagga.offDetected(scannerState.quaggaDetectedHandler);
-        } catch (_) {}
-        scannerState.quaggaDetectedHandler = null;
-      }
-
-      if (typeof window.Quagga !== "undefined") {
-        try {
-          await window.Quagga.stop();
-        } catch (_) {}
-      }
-
-      if (scannerState.stream) {
-        scannerState.stream.getTracks().forEach(t => t.stop());
-        scannerState.stream = null;
-      }
-      scannerState.activeTrack = null;
-      scannerState.torchOn = false;
-
-      const video = document.getElementById("scanner-video");
-      if (video) {
-        video.srcObject = null;
-        video.classList.add("hidden");
-      }
-      const quaggaTarget = document.getElementById("quagga-target");
-      if (quaggaTarget) {
-        quaggaTarget.innerHTML = "";
-        quaggaTarget.classList.add("hidden");
-      }
-
-      document.getElementById("scanner-overlay").classList.add("hidden");
-      document.getElementById("camera-controls-bar").classList.add("hidden");
-      document.getElementById("camera-placeholder").classList.remove("hidden");
-      document.getElementById("start-camera-btn").classList.remove("hidden");
-      document.getElementById("stop-camera-btn").classList.add("hidden");
-    }
-
-    function handleStudentLookup(rawId) {
-      const id = normalizeScannedBarcode(rawId);
-      if (!id) return;
-
-      const match = state.students.find(s => s.studentId.toLowerCase() === id.toLowerCase());
-      document.getElementById("scan-empty-state").classList.add("hidden");
-
-      if (match) {
-        state.selectedStudent = match;
-        document.getElementById("quick-register-card").classList.add("hidden");
-        document.getElementById("award-card").classList.remove("hidden");
-        renderSelectedStudentCard();
-      } else {
-        state.selectedStudent = null;
-        document.getElementById("award-card").classList.add("hidden");
-        document.getElementById("quick-register-card").classList.remove("hidden");
-        document.getElementById("qr-student-id").value = id;
-        document.getElementById("qr-student-first-name").value = "";
-        document.getElementById("qr-student-last-name").value = "";
-        document.getElementById("qr-student-section").value = "";
-        document.getElementById("qr-student-first-name").focus();
-      }
-    }
-
-    function clearSelectedStudent() {
-      state.selectedStudent = null;
-      document.getElementById("award-card").classList.add("hidden");
-      document.getElementById("quick-register-card").classList.add("hidden");
-      document.getElementById("scan-empty-state").classList.remove("hidden");
-      document.getElementById("manual-id-input").value = "";
-      document.getElementById("manual-id-input").focus();
-    }
-
-    // ==================== LIVE NAME SEARCH AUTOCOMPLETE ====================
-    function closeNameSearchDropdown() {
-      const dropdown = document.getElementById("student-name-dropdown");
-      dropdown.classList.add("hidden");
-      dropdown.innerHTML = "";
-      state.nameSearchMatches = [];
-      state.nameSearchActiveIndex = -1;
-    }
-
-    function updateNameSearchHighlight() {
-      const dropdown = document.getElementById("student-name-dropdown");
-      const items = dropdown.querySelectorAll(".name-search-option");
-      items.forEach((item, idx) => {
-        const isActive = idx === state.nameSearchActiveIndex;
-        item.classList.toggle("bg-[#00A8C6]/10", isActive);
-        item.setAttribute("aria-selected", isActive ? "true" : "false");
-        if (isActive) {
-          item.scrollIntoView({ block: "nearest" });
-        }
-      });
-    }
-
-    function selectStudentFromNameSearch(studentId) {
-      const input = document.getElementById("student-name-search-input");
-      const clearBtn = document.getElementById("clear-name-search-btn");
-      closeNameSearchDropdown();
-      input.value = "";
-      clearBtn.classList.add("hidden");
-      handleStudentLookup(studentId);
-    }
-
-    function renderNameSearchDropdown(rawQuery) {
-      const dropdown = document.getElementById("student-name-dropdown");
-      const clearBtn = document.getElementById("clear-name-search-btn");
-      const q = normalizeText(rawQuery);
-
-      clearBtn.classList.toggle("hidden", !rawQuery.length);
-
-      if (!q) {
-        closeNameSearchDropdown();
-        return;
-      }
-
-      const scored = [];
-      for (const s of state.students) {
-        const first = normalizeText(s.firstName);
-        const last = normalizeText(s.lastName);
-        const full = `${first} ${last}`.trim();
-        const rev = `${last}, ${first}`.trim();
-        const id = normalizeText(s.studentId);
-        const sec = normalizeText(s.section);
-
-        let score = 0;
-        if (first.startsWith(q) || last.startsWith(q) || full.startsWith(q) || rev.startsWith(q)) {
-          score = 3;
-        } else if (id.startsWith(q) || sec.startsWith(q)) {
-          score = 2;
-        } else if (first.includes(q) || last.includes(q) || full.includes(q) || rev.includes(q) || id.includes(q) || sec.includes(q)) {
-          score = 1;
-        }
-
-        if (score > 0) {
-          scored.push({ student: s, score });
-        }
-      }
-
-      scored.sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return a.student.lastName.localeCompare(b.student.lastName) || a.student.firstName.localeCompare(b.student.firstName);
-      });
-
-      const matches = scored.slice(0, 12).map(item => item.student);
-      state.nameSearchMatches = matches;
-      state.nameSearchActiveIndex = matches.length > 0 ? 0 : -1;
-
-      if (matches.length === 0) {
-        dropdown.innerHTML = `
-          <div class="px-4 py-5 text-center text-xs font-semibold text-slate-400">
-            No matching students found for "${escapeHtml(rawQuery.trim())}".
-          </div>
-        `;
-        dropdown.classList.remove("hidden");
-        return;
-      }
-
-      dropdown.innerHTML = matches.map((s, idx) => {
-        const house = getHouseById(s.houseId);
-        const fullName = getStudentFullName(s);
-        const activeClass = idx === state.nameSearchActiveIndex ? "bg-[#00A8C6]/10" : "";
-        return `
-          <button
-            type="button"
-            role="option"
-            aria-selected="${idx === state.nameSearchActiveIndex ? "true" : "false"}"
-            data-student-id="${escapeHtml(s.studentId)}"
-            class="name-search-option w-full text-left px-3.5 py-2.5 hover:bg-[#00A8C6]/10 transition-colors flex items-center justify-between gap-3 ${activeClass}"
-          >
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-9 h-9 rounded-xl flex items-center justify-center p-1 shrink-0 bg-slate-50 border" style="border-color: ${house.color};">
-                ${renderHouseLogoMarkup(house, "w-7 h-7", "text-lg")}
-              </div>
-              <div class="min-w-0">
-                <p class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(fullName)}</p>
-                <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
-                  <span class="text-[11px] font-mono font-bold text-slate-500">ID: ${escapeHtml(s.studentId)}</span>
-                  ${s.section ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${escapeHtml(s.section)}</span>` : ""}
-                </div>
-              </div>
-            </div>
-            <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background-color: ${house.color};">
-              ${escapeHtml(house.name)}
-            </span>
-          </button>
-        `;
-      }).join("");
-
-      dropdown.classList.remove("hidden");
-    }
-
-    // ==================== CINEMATIC FLYING COATL & BURST-THROUGH HOUSE WHEEL ====================
-    let wheelAudioCtx = null;
-
-    function getWheelAudioCtx() {
-      if (!wheelState.soundEnabled) return null;
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
-        if (!wheelAudioCtx) wheelAudioCtx = new AudioCtx();
-        if (wheelAudioCtx.state === "suspended") wheelAudioCtx.resume();
-        return wheelAudioCtx;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function playWheelTickSound(speedRatio = 1) {
-      const ctx = getWheelAudioCtx();
-      if (!ctx) return;
-      try {
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        const freq = 420 + Math.min(350, speedRatio * 260);
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.exponentialRampToValueAtTime(140, now + 0.035);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.045);
-      } catch (_) {}
-    }
-
+// ... existing code ... -->
     function playAnticipationSwell() {
       const ctx = getWheelAudioCtx();
       if (!ctx) return;
@@ -2282,22 +1179,61 @@
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(110, now);
-        osc.frequency.exponentialRampToValueAtTime(340, now + 0.78);
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.exponentialRampToValueAtTime(380, now + 0.72);
         gain.gain.setValueAtTime(0.005, now);
-        gain.gain.linearRampToValueAtTime(0.09, now + 0.72);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.65);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
 
         const filter = ctx.createBiquadFilter();
         filter.type = "lowpass";
-        filter.frequency.setValueAtTime(300, now);
-        filter.frequency.exponentialRampToValueAtTime(1800, now + 0.78);
+        filter.frequency.setValueAtTime(280, now);
+        filter.frequency.exponentialRampToValueAtTime(2100, now + 0.72);
 
         osc.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.85);
+        osc.stop(now + 0.8);
+      } catch (_) {}
+    }
+
+    function playCoatlRoarSound() {
+      const ctx = getWheelAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        // Layered guttural dragon/serpent roar + high shimmer
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc1.type = "sawtooth";
+        osc1.frequency.setValueAtTime(210, now);
+        osc1.frequency.exponentialRampToValueAtTime(72, now + 0.55);
+
+        osc2.type = "square";
+        osc2.frequency.setValueAtTime(145, now);
+        osc2.frequency.exponentialRampToValueAtTime(52, now + 0.55);
+
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(520, now);
+        filter.frequency.exponentialRampToValueAtTime(220, now + 0.55);
+        filter.Q.value = 2.4;
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.62);
+        osc2.stop(now + 0.62);
       } catch (_) {}
     }
 
@@ -2306,23 +1242,23 @@
       if (!ctx) return;
       try {
         const now = ctx.currentTime;
-        // 1. Deep Bass Impact Boom
+        // 1. Deep Sonic Boom Impact
         const boom = ctx.createOscillator();
         const boomGain = ctx.createGain();
         boom.type = "sine";
-        boom.frequency.setValueAtTime(145, now);
-        boom.frequency.exponentialRampToValueAtTime(34, now + 0.42);
-        boomGain.gain.setValueAtTime(0.32, now);
-        boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        boom.frequency.setValueAtTime(160, now);
+        boom.frequency.exponentialRampToValueAtTime(30, now + 0.45);
+        boomGain.gain.setValueAtTime(0.35, now);
+        boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
         boom.connect(boomGain);
         boomGain.connect(ctx.destination);
         boom.start(now);
-        boom.stop(now + 0.5);
+        boom.stop(now + 0.52);
 
         // 2. Triumphant Brass / Chime Fanfare Chord (C5 - E5 - G5 - C6)
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
-          const t = now + 0.08 + idx * 0.075;
+          const t = now + 0.09 + idx * 0.075;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = idx === notes.length - 1 ? "triangle" : "sine";
@@ -2337,110 +1273,7 @@
         });
       } catch (_) {}
     }
-
-    function preloadWheelHouseImages() {
-      wheelState.houseImages.clear();
-      state.houses.forEach(h => {
-        const src = getHouseLogoSrc(h);
-        if (!src) return;
-        const img = new Image();
-        img.src = src;
-        wheelState.houseImages.set(h.id, img);
-      });
-    }
-
-    function computeBalancedHouseCounts() {
-      const activeStudents = state.students.filter(s => !wheelState.excludeStudentId || s.studentId !== wheelState.excludeStudentId);
-      const sectionKey = normalizeText(wheelState.studentSection);
-
-      const counts = state.houses.map(h => {
-        const campusCount = activeStudents.filter(s => s.houseId === h.id).length;
-        const sectionCount = sectionKey
-          ? activeStudents.filter(s => s.houseId === h.id && normalizeText(s.section) === sectionKey).length
-          : 0;
-        return { house: h, campusCount, sectionCount };
-      });
-
-      let eligible = counts;
-      if (wheelState.balanceMode === "section" && sectionKey) {
-        const minSec = Math.min(...counts.map(c => c.sectionCount));
-        const secTied = counts.filter(c => c.sectionCount === minSec);
-        const minCamp = Math.min(...secTied.map(c => c.campusCount));
-        eligible = secTied.filter(c => c.campusCount === minCamp);
-      } else {
-        const minCamp = Math.min(...counts.map(c => c.campusCount));
-        eligible = counts.filter(c => c.campusCount === minCamp);
-      }
-
-      return { counts, eligible, hasSection: Boolean(sectionKey) };
-    }
-
-    function renderWheelBalancePanel() {
-      const { counts, eligible, hasSection } = computeBalancedHouseCounts();
-      const summaryEl = document.getElementById("wheel-balance-summary");
-      const gridEl = document.getElementById("wheel-balance-counts-grid");
-      const eligibleIds = new Set(eligible.map(e => e.house.id));
-
-      if (wheelState.balanceMode === "section" && hasSection) {
-        summaryEl.textContent = `Section "${wheelState.studentSection}" balanced first, ties broken by campus total. Eligible pool: ${eligible.length} house${eligible.length === 1 ? "" : "s"}.`;
-      } else {
-        summaryEl.textContent = `Campus-wide balance active: choosing uniformly at random from the ${eligible.length} house${eligible.length === 1 ? "" : "s"} tied for lowest student count.`;
-      }
-
-      gridEl.innerHTML = counts.map(({ house, campusCount, sectionCount }) => {
-        const isEligible = eligibleIds.has(house.id);
-        return `
-          <div class="px-2 py-1.5 rounded-lg border ${isEligible ? "bg-emerald-500/15 border-emerald-400/40" : "bg-white/5 border-white/10"} flex items-center justify-between gap-1">
-            <span class="font-bold truncate text-[11px]" style="color: ${isEligible ? "#6ee7b7" : "#cbd5e1"};">${escapeHtml(house.name)}</span>
-            <span class="font-mono font-extrabold text-[11px] text-white shrink-0">
-              ${campusCount}${wheelState.balanceMode === "section" && hasSection ? ` <span class="text-[#00A8C6]">(${sectionCount})</span>` : ""}
-            </span>
-          </div>
-        `;
-      }).join("");
-
-      document.querySelectorAll(".wheel-balance-mode-btn").forEach(btn => {
-        const active = btn.dataset.balanceMode === wheelState.balanceMode;
-        btn.className = active
-          ? "wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00A8C6] text-white transition-all"
-          : "wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition-all";
-      });
-    }
-
-    function openHouseWheelModal({ targetSelectId, studentName = "", studentSection = "", excludeStudentId = null }) {
-      if (state.houses.length === 0) {
-        showToast("No Houses Yet", "Initialize the 8 Ron Clark Houses in the Houses tab first.", "warning");
-        return;
-      }
-
-      wheelState.open = true;
-      wheelState.targetSelectId = targetSelectId;
-      wheelState.studentName = studentName.trim();
-      wheelState.studentSection = studentSection.trim();
-      wheelState.excludeStudentId = excludeStudentId || null;
-
-      document.getElementById("wheel-student-subtitle").textContent = wheelState.studentName
-        ? `Sorting ${wheelState.studentName}${wheelState.studentSection ? ` (${wheelState.studentSection})` : ""}...`
-        : "Ready to discover your house!";
-
-      preloadWheelHouseImages();
-      renderWheelBalancePanel();
-      resetWheelToIdle();
-
-      document.getElementById("wheel-modal").classList.remove("hidden");
-      lucide.createIcons();
-      startWheelAnimationLoop();
-    }
-
-    function closeHouseWheelModal() {
-      wheelState.open = false;
-      if (wheelState.rafId) {
-        cancelAnimationFrame(wheelState.rafId);
-        wheelState.rafId = null;
-      }
-      document.getElementById("wheel-modal").classList.add("hidden");
-    }
-
+// ... existing code ... -->
     function resetWheelToIdle() {
       wheelState.stage = "idle";
       wheelState.winnerHouse = null;
@@ -2451,6 +1284,7 @@
       wheelState.shockwaves = [];
       wheelState.coatlTrail = [];
       wheelState.swellPlayed = false;
+      wheelState.roarPlayed = false;
 
       document.getElementById("wheel-reveal-overlay").classList.add("hidden");
       document.getElementById("wheel-spin-btn").classList.remove("hidden");
@@ -2472,76 +1306,37 @@
       wheelState.stage = "spinning";
       wheelState.stageStartTime = performance.now();
       wheelState.swellPlayed = false;
+      wheelState.roarPlayed = false;
       wheelState.shards = [];
       wheelState.confetti = [];
       wheelState.shockwaves = [];
-
-      const n = state.houses.length;
-      const sliceAngle = (Math.PI * 2) / n;
-      // Pointer sits at top (-PI/2). Target angle aligns winning slice center to -PI/2.
-      const winnerCenter = winIdx * sliceAngle + sliceAngle / 2;
-      const jitter = (Math.random() - 0.5) * sliceAngle * 0.55;
-      const desiredMod = ((-Math.PI / 2 - winnerCenter + jitter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      const currentMod = ((wheelState.wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const delta = (desiredMod - currentMod + Math.PI * 2) % (Math.PI * 2);
-      const extraSpins = (7 + Math.floor(Math.random() * 3)) * Math.PI * 2;
-
-      wheelState.spinStartAngle = wheelState.wheelAngle;
-      wheelState.spinTargetAngle = wheelState.wheelAngle + extraSpins + delta;
-      wheelState.lastTickSlice = -1;
-
-      document.getElementById("wheel-reveal-overlay").classList.add("hidden");
-      document.getElementById("wheel-spin-btn").disabled = true;
-      document.getElementById("wheel-spin-btn").classList.add("hidden");
-      document.getElementById("wheel-confirm-btn").classList.add("hidden");
-      document.getElementById("wheel-spin-again-btn").classList.add("hidden");
-    }
-
-    function launchBurstThrough(cx, cy, radius) {
-      wheelState.stage = "bursting";
-      wheelState.stageStartTime = performance.now();
-
-      playBurstImpactAndFanfare();
-      if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
-
-      // Quick screen shake on modal card
-      const card = document.getElementById("wheel-modal-card");
-      card.classList.remove("wheel-shake");
-      void card.offsetWidth;
-      card.classList.add("wheel-shake");
-
-      // Shatter wheel into radial house-colored shards flying outward
-      const n = state.houses.length;
-      const sliceAngle = (Math.PI * 2) / n;
-      wheelState.shards = state.houses.map((h, i) => {
-        const startA = wheelState.wheelAngle + i * sliceAngle;
-        const midA = startA + sliceAngle / 2;
-        const speed = 260 + Math.random() * 190;
-        return {
-          house: h,
-          startA,
-          endA: startA + sliceAngle,
-          x: cx,
-          y: cy,
-          vx: Math.cos(midA) * speed,
-          vy: Math.sin(midA) * speed,
-          rot: 0,
-          vrot: (Math.random() - 0.5) * 6,
-          alpha: 1,
-          radius
-        };
-      });
-
-      // Expanding golden-teal & house-colored shockwaves
+// ... existing code ... -->
+      // Expanding emerald, cyan-blue & house-colored sonic shockwaves
       const winColor = wheelState.winnerHouse?.color || "#00A8C6";
       wheelState.shockwaves.push(
-        { x: cx, y: cy, r: 14, maxR: radius * 2.1, color: "#F5B700", alpha: 1, width: 10 },
-        { x: cx, y: cy, r: 8, maxR: radius * 1.8, color: winColor, alpha: 0.95, width: 7 },
-        { x: cx, y: cy, r: 4, maxR: radius * 1.5, color: "#00A8C6", alpha: 0.9, width: 5 }
+        { x: cx, y: cy, r: 16, maxR: radius * 2.3, color: "#38bdf8", alpha: 1, width: 11 },
+        { x: cx, y: cy, r: 10, maxR: radius * 1.95, color: "#f97316", alpha: 0.95, width: 8 },
+        { x: cx, y: cy, r: 6, maxR: radius * 1.65, color: winColor, alpha: 0.95, width: 7 }
       );
 
-      // Explosion of house-colored + Coatl-teal + Gold confetti
-      const palette = [winColor, winColor, "#00A8C6", "#F5B700", "#C42126", "#FFFFFF"];
+      // Video-style red & cyan glowing ember explosion + house confetti
+      for (let i = 0; i < 65; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 160 + Math.random() * 420;
+        wheelState.particles.push({
+          x: cx + (Math.random() - 0.5) * 28,
+          y: cy + (Math.random() - 0.5) * 28,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 2.5 + Math.random() * 4.5,
+          color: i % 2 === 0 ? "#38bdf8" : "#ef4444",
+          life: 1,
+          decay: 0.85 + Math.random() * 0.5,
+          isFeather: false
+        });
+      }
+
+      const palette = [winColor, winColor, "#38bdf8", "#f97316", "#F5B700", "#FFFFFF"];
       for (let i = 0; i < 110; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 120 + Math.random() * 380;
@@ -2580,97 +1375,334 @@
       lucide.createIcons();
     }
 
-    // ==================== CUSTOM ILLUSTRATED COATL CANVAS RENDERER ====================
-    function spawnCoatlMagicParticle(x, y, burst = false) {
-      const colors = ["#00A8C6", "#F5B700", "#C42126", "#38bdf8", "#fde047"];
+    // ==================== VIDEO-INSPIRED COSMIC ARENA & COATL CANVAS RENDERER ====================
+    function ensureCosmicStageAssets(w, h) {
+      if (wheelState.stars.length === 0) {
+        for (let i = 0; i < 60; i++) {
+          wheelState.stars.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: 0.7 + Math.random() * 1.6,
+            speed: 18 + Math.random() * 45,
+            alpha: 0.25 + Math.random() * 0.65
+          });
+        }
+      }
+      if (wheelState.speedLines.length === 0) {
+        for (let i = 0; i < 16; i++) {
+          wheelState.speedLines.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            len: 70 + Math.random() * 170,
+            speed: 420 + Math.random() * 520,
+            width: 1.5 + Math.random() * 3,
+            color: i % 4 === 0 ? "#f97316" : (i % 2 === 0 ? "#38bdf8" : "#e0f2fe")
+          });
+        }
+      }
+    }
+
+    function drawCosmicGridBackground(ctx, w, h, dt, speedIntensity = 0.25) {
+      ensureCosmicStageAssets(w, h);
+      const cx = w / 2;
+      const cy = h / 2;
+
+      // 1. Subtle Cyber-Cosmic Perspective Grid (receding floor & ceiling like the video)
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.11)";
+      ctx.lineWidth = 1;
+
+      const horizonTop = h * 0.16;
+      const horizonBot = h * 0.84;
+      const scroll = (wheelState.elapsed * (40 + speedIntensity * 140)) % 60;
+
+      // Converging perspective rays
+      for (let i = -6; i <= 6; i++) {
+        const xSpread = cx + i * (w * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(cx + i * 28, horizonTop);
+        ctx.lineTo(xSpread, 0);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx + i * 28, horizonBot);
+        ctx.lineTo(xSpread, h);
+        ctx.stroke();
+      }
+
+      // Horizontal depth rings
+      for (let r = 0; r < 5; r++) {
+        const yOff = ((r * 60 + scroll) / 300);
+        const yB = horizonBot + yOff * (h - horizonBot);
+        const yT = horizonTop - yOff * horizonTop;
+        ctx.beginPath();
+        ctx.moveTo(0, yB);
+        ctx.lineTo(w, yB);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, yT);
+        ctx.lineTo(w, yT);
+        ctx.stroke();
+      }
+
+      // 2. Drifting Ambient Dust & Stars
+      wheelState.stars.forEach(s => {
+        s.x -= s.speed * (1 + speedIntensity * 4) * dt;
+        if (s.x < -5) {
+          s.x = w + 5;
+          s.y = Math.random() * h;
+        }
+        ctx.fillStyle = `rgba(224, 242, 254, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 3. High-Speed Anime Wind / Energy Streaks (like 0:00-0:01 & 0:08 of video)
+      if (speedIntensity > 0.15) {
+        wheelState.speedLines.forEach(line => {
+          line.x -= line.speed * (0.6 + speedIntensity * 1.6) * dt;
+          if (line.x + line.len < 0) {
+            line.x = w + Math.random() * 140;
+            line.y = Math.random() * h;
+          }
+          const grad = ctx.createLinearGradient(line.x, line.y, line.x + line.len, line.y);
+          grad.addColorStop(0, "rgba(255,255,255,0)");
+          grad.addColorStop(0.5, line.color);
+          grad.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.globalAlpha = Math.min(0.85, speedIntensity * 0.7);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = line.width;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(line.x, line.y);
+          ctx.lineTo(line.x + line.len, line.y);
+          ctx.stroke();
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function spawnCoatlMagicParticle(x, y, burst = false, vortex = false) {
+      const colors = vortex
+        ? ["#38bdf8", "#00A8C6", "#e0f2fe", "#0ea5e9"]
+        : burst
+          ? ["#38bdf8", "#f97316", "#ef4444", "#F5B700"]
+          : ["#38bdf8", "#00A8C6", "#F5B700", "#e0f2fe"];
       wheelState.particles.push({
-        x: x + (Math.random() - 0.5) * 10,
-        y: y + (Math.random() - 0.5) * 10,
-        vx: (Math.random() - 0.5) * (burst ? 160 : 45),
-        vy: (Math.random() - 0.5) * (burst ? 160 : 45),
-        size: burst ? 3.5 + Math.random() * 4 : 2 + Math.random() * 3,
+        x: x + (Math.random() - 0.5) * (vortex ? 22 : 12),
+        y: y + (Math.random() - 0.5) * (vortex ? 22 : 12),
+        vx: (Math.random() - 0.5) * (burst ? 190 : 55),
+        vy: (Math.random() - 0.5) * (burst ? 190 : 55),
+        size: burst ? 3.5 + Math.random() * 4 : 2 + Math.random() * 3.2,
         color: colors[Math.floor(Math.random() * colors.length)],
         life: 1,
-        decay: burst ? 1.4 : 2.1,
-        isFeather: Math.random() < 0.25
+        decay: burst ? 1.3 : 1.9,
+        isFeather: Math.random() < 0.18
       });
     }
 
-    function drawIllustratedCoatl(ctx, headX, headY, heading, scale, alpha, trailPoints, flare = 0) {
+    function drawIllustratedCoatl(ctx, headX, headY, heading, scale, alpha, trailPoints, opts = {}) {
+      const { eyeFlare = 0, sonicBoost = 0, roarAmount = 0 } = opts;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-      // 1. Sinuous Multi-Segment Articulated Serpent Body along trailing spline
+      // 0. Glowing Blue & Gold Energy Ribbons / Blazing Afterburner Streaks
+      if (trailPoints.length > 4) {
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        // Cyan energy ribbon
+        ctx.beginPath();
+        trailPoints.forEach((p, i) => {
+          const wave = Math.sin(wheelState.elapsed * 12 + i * 0.6) * 4 * scale;
+          if (i === 0) ctx.moveTo(p.x, p.y + wave);
+          else ctx.lineTo(p.x, p.y + wave);
+        });
+        ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(56, 189, 248, 0.9)" : "rgba(0, 168, 198, 0.5)";
+        ctx.lineWidth = (4 + sonicBoost * 8) * scale;
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 14 + sonicBoost * 16;
+        ctx.stroke();
+
+        // Fiery orange-gold ribbon during sonic boost or fast flight
+        if (sonicBoost > 0.1 || wheelState.stage === "spinning") {
+          ctx.beginPath();
+          trailPoints.forEach((p, i) => {
+            const wave = Math.cos(wheelState.elapsed * 14 + i * 0.5) * 6 * scale;
+            if (i === 0) ctx.moveTo(p.x, p.y + wave);
+            else ctx.lineTo(p.x, p.y + wave);
+          });
+          ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(249, 115, 22, 0.92)" : "rgba(245, 183, 0, 0.45)";
+          ctx.lineWidth = (2.5 + sonicBoost * 6) * scale;
+          ctx.shadowColor = "#f97316";
+          ctx.shadowBlur = 12 + sonicBoost * 18;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 1. Video-Matched Articulated Body: Turquoise-Blue Scales, Crimson Aztec Diamonds, Cream Belly, Dorsal Ridge, Clawed Legs & Feathered Tail Fan
       if (trailPoints.length > 2) {
         const total = trailPoints.length;
+
+        // Lush Turquoise & Crimson Feathered Tail Fan at tip (drawn first behind body)
+        const tailTip = trailPoints[total - 1];
+        const tailPrev = trailPoints[Math.max(0, total - 3)];
+        const tailAng = Math.atan2(tailTip.y - tailPrev.y, tailTip.x - tailPrev.x);
+        ctx.save();
+        ctx.translate(tailTip.x, tailTip.y);
+        ctx.rotate(tailAng);
+        const tailPlumes = [
+          { a: -0.55, l: 22, c: "#0284c7" },
+          { a: -0.25, l: 27, c: "#38bdf8" },
+          { a: 0, l: 30, c: "#C42126" },
+          { a: 0.25, l: 27, c: "#38bdf8" },
+          { a: 0.55, l: 22, c: "#0284c7" }
+        ];
+        tailPlumes.forEach(pl => {
+          ctx.save();
+          ctx.rotate(pl.a);
+          ctx.fillStyle = pl.c;
+          ctx.strokeStyle = "#0b152e";
+          ctx.lineWidth = 1.4 * scale;
+          ctx.beginPath();
+          ctx.ellipse(pl.l * 0.5 * scale, 0, pl.l * 0.55 * scale, 4.2 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+        ctx.restore();
+
+        // Body Segments from tail to neck
         for (let i = total - 1; i >= 1; i--) {
           const p = trailPoints[i];
-          const t = i / total; // 0 near head, 1 at tail tip
-          const segRadius = Math.max(2.5, (1 - t * 0.78) * 14 * scale);
+          const prev = trailPoints[Math.max(0, i - 1)];
+          const segAng = Math.atan2(prev.y - p.y, prev.x - p.x);
+          const t = i / total; // 0 near head, 1 at tail
+          const segR = Math.max(3, (1 - t * 0.72) * 15.5 * scale);
 
-          // Glowing turquoise/gold feather tufts along the spine
-          if (i % 3 === 0 && i < total - 2) {
-            const prev = trailPoints[Math.max(0, i - 1)];
-            const segAng = Math.atan2(prev.y - p.y, prev.x - p.x);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(segAng);
+
+          // 4 Crimson Clawed Dragon Legs (front pair near i=5, rear pair near i=14)
+          if (i === 5 || i === 14) {
+            const legSwing = Math.sin(wheelState.elapsed * 10 + i) * 0.25;
             ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(segAng);
-            ctx.fillStyle = i % 6 === 0 ? "#00A8C6" : "#0284c7";
+            ctx.rotate(0.55 + legSwing);
+            ctx.fillStyle = "#C42126";
+            ctx.strokeStyle = "#0b152e";
+            ctx.lineWidth = 1.5 * scale;
             ctx.beginPath();
-            ctx.ellipse(-4 * scale, -segRadius * (1.1 + flare * 0.4), 8 * scale, 3 * scale, -0.5, 0, Math.PI * 2);
+            ctx.ellipse(0, segR * 1.15, 4.2 * scale, 9.5 * scale, 0.2, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = "#F5B700";
-            ctx.beginPath();
-            ctx.ellipse(-4 * scale, segRadius * (1.05 + flare * 0.35), 6 * scale, 2.2 * scale, 0.5, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.stroke();
+            // White claws
+            ctx.fillStyle = "#FFFFFF";
+            for (let cl = -1; cl <= 1; cl++) {
+              ctx.beginPath();
+              ctx.moveTo((cl * 2.5 - 1) * scale, segR * 1.75);
+              ctx.lineTo((cl * 3.2) * scale, segR * 2.15);
+              ctx.lineTo((cl * 2.5 + 1.5) * scale, segR * 1.75);
+              ctx.closePath();
+              ctx.fill();
+            }
             ctx.restore();
           }
 
-          // Crimson Red Serpent Scale Segment
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, segRadius, 0, Math.PI * 2);
-          ctx.fillStyle = i % 2 === 0 ? "#C42126" : "#a61b20";
-          ctx.fill();
-          ctx.lineWidth = Math.max(1, 1.4 * scale);
-          ctx.strokeStyle = "#12234B";
-          ctx.stroke();
-
-          // Teal Aztec Geometric Fretwork Belly Accent
-          if (i % 2 === 0 && segRadius > 5) {
+          // Crimson-Red Spiky Dorsal Fin Ridge along top of spine
+          if (i % 2 === 1 && i < total - 2) {
+            ctx.fillStyle = "#C42126";
+            ctx.strokeStyle = "#0b152e";
+            ctx.lineWidth = 1.2 * scale;
             ctx.beginPath();
-            ctx.arc(p.x, p.y, segRadius * 0.48, 0, Math.PI * 2);
-            ctx.strokeStyle = "#00A8C6";
-            ctx.lineWidth = Math.max(1, 1.8 * scale);
+            ctx.moveTo(-4 * scale, -segR * 0.85);
+            ctx.lineTo(1 * scale, -segR * 1.55);
+            ctx.lineTo(5 * scale, -segR * 0.85);
+            ctx.closePath();
+            ctx.fill();
             ctx.stroke();
           }
+
+          // Segmented Cream/Ivory Underbelly
+          ctx.fillStyle = "#f1e8d6";
+          ctx.beginPath();
+          ctx.arc(0, segR * 0.28, segR * 0.88, 0, Math.PI);
+          ctx.fill();
+
+          // Vibrant Turquoise-Blue Body Segment
+          ctx.beginPath();
+          ctx.arc(0, 0, segR, 0, Math.PI * 2);
+          ctx.fillStyle = i % 2 === 0 ? "#0284c7" : "#0ea5e9";
+          ctx.fill();
+          ctx.lineWidth = Math.max(1, 1.5 * scale);
+          ctx.strokeStyle = "#0b152e";
+          ctx.stroke();
+
+          // Crimson-Red Aztec Diamond Motif on flank (and Glowing Cyan Chest Runes during roar!)
+          if (i % 2 === 0 && segR > 5.5) {
+            const dSize = segR * 0.56;
+            ctx.beginPath();
+            ctx.moveTo(dSize, 0);
+            ctx.lineTo(0, -dSize * 0.85);
+            ctx.lineTo(-dSize, 0);
+            ctx.lineTo(0, dSize * 0.85);
+            ctx.closePath();
+            if (eyeFlare > 0.2 && i <= 8) {
+              ctx.fillStyle = "#38bdf8";
+              ctx.shadowColor = "#38bdf8";
+              ctx.shadowBlur = 12 * eyeFlare;
+              ctx.fill();
+              ctx.strokeStyle = "#e0f2fe";
+              ctx.lineWidth = 1.4 * scale;
+              ctx.stroke();
+              ctx.shadowBlur = 0;
+            } else {
+              ctx.fillStyle = "#C42126";
+              ctx.fill();
+              ctx.strokeStyle = "#38bdf8";
+              ctx.lineWidth = 1.1 * scale;
+              ctx.stroke();
+            }
+          }
+
+          ctx.restore();
         }
       }
 
-      // 2. Fierce, Friendly Crimson-Red Feathered Coatl Head
+      // 2. Fierce Crimson-Red Feathered Coatl Head (Video-Matched with Roaring Jaw & Emerald Eye Lens Flare)
       ctx.translate(headX, headY);
       ctx.rotate(heading);
       ctx.scale(scale, scale);
 
-      // Subtle glow behind head
-      ctx.shadowColor = "rgba(0, 168, 198, 0.65)";
-      ctx.shadowBlur = 12 + flare * 18;
+      // Blazing sonic aura around head during burst
+      if (sonicBoost > 0.05) {
+        ctx.shadowColor = "#f97316";
+        ctx.shadowBlur = 24 * sonicBoost;
+      } else {
+        ctx.shadowColor = "rgba(56, 189, 248, 0.55)";
+        ctx.shadowBlur = 12 + eyeFlare * 18;
+      }
 
-      // Layered Teal & Blue Feather Crest (flares outward on burst!)
+      // Layered Turquoise & Cobalt Feather Crest (flares outward on roar & burst!)
+      const flare = Math.max(eyeFlare, sonicBoost);
       const crestFeathers = [
-        { ang: -2.45 - flare * 0.2, len: 26 + flare * 10, col: "#00A8C6" },
-        { ang: -2.15 - flare * 0.15, len: 30 + flare * 12, col: "#0284c7" },
-        { ang: -1.85 - flare * 0.1, len: 28 + flare * 10, col: "#00A8C6" },
-        { ang: -1.55, len: 22 + flare * 8, col: "#38bdf8" },
-        { ang: 2.35 + flare * 0.2, len: 20 + flare * 8, col: "#00A8C6" }
+        { ang: -2.55 - flare * 0.18, len: 28 + flare * 11, col: "#0284c7" },
+        { ang: -2.25 - flare * 0.14, len: 33 + flare * 13, col: "#38bdf8" },
+        { ang: -1.92 - flare * 0.08, len: 30 + flare * 11, col: "#00A8C6" },
+        { ang: -1.6, len: 24 + flare * 8, col: "#0284c7" },
+        { ang: 2.38 + flare * 0.18, len: 22 + flare * 8, col: "#38bdf8" }
       ];
       crestFeathers.forEach(f => {
         ctx.save();
         ctx.rotate(f.ang);
         ctx.fillStyle = f.col;
-        ctx.strokeStyle = "#12234B";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = "#0b152e";
+        ctx.lineWidth = 1.7;
         ctx.beginPath();
-        ctx.ellipse(f.len * 0.45, 0, f.len * 0.5, 4.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(f.len * 0.46, 0, f.len * 0.52, 4.8, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -2678,245 +1710,153 @@
 
       ctx.shadowBlur = 0;
 
-      // Curling Teal Tongue
-      ctx.strokeStyle = "#00A8C6";
-      ctx.lineWidth = 2.8;
+      // Dynamic Jaw Opening (opens wider during roar!)
+      const jawDrop = roarAmount * 7;
+
+      // Long Curling Bright-Blue Serpent Tongue
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3.2;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(18, 4);
-      ctx.quadraticCurveTo(28, 8, 33, 2);
+      ctx.moveTo(16, 4 + jawDrop * 0.4);
+      ctx.quadraticCurveTo(28, 10 + jawDrop, 37, 2 + Math.sin(wheelState.elapsed * 18) * 3);
       ctx.stroke();
 
-      // Gold Lower Jaw & Fangs
-      ctx.fillStyle = "#F5B700";
-      ctx.strokeStyle = "#12234B";
+      // Dark Inner Mouth Cavity
+      ctx.fillStyle = "#450a0a";
+      ctx.beginPath();
+      ctx.moveTo(2, 2);
+      ctx.lineTo(22, 2);
+      ctx.lineTo(18, 9 + jawDrop);
+      ctx.lineTo(0, 7 + jawDrop * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Gold & Crimson Lower Jaw
+      ctx.fillStyle = "#e2a43b";
+      ctx.strokeStyle = "#0b152e";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(-6, 5);
-      ctx.quadraticCurveTo(10, 14, 21, 7);
-      ctx.lineTo(14, 2);
+      ctx.quadraticCurveTo(10, 15 + jawDrop, 23, 8 + jawDrop);
+      ctx.lineTo(15, 3 + jawDrop * 0.6);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // White Fangs
+      // Upper & Lower White Fangs
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.moveTo(14, 1);
-      ctx.lineTo(17, 7);
-      ctx.lineTo(11, 3);
+      ctx.moveTo(15, 1);
+      ctx.lineTo(18, 8);
+      ctx.lineTo(12, 3);
       ctx.closePath();
       ctx.fill();
 
-      // Main Crimson Head & Snout
+      ctx.beginPath();
+      ctx.moveTo(7, 2);
+      ctx.lineTo(9, 7);
+      ctx.lineTo(5, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main Crimson Head & Sculpted Snout
       ctx.fillStyle = "#C42126";
-      ctx.strokeStyle = "#12234B";
+      ctx.strokeStyle = "#0b152e";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(-14, -8);
-      ctx.quadraticCurveTo(2, -16, 18, -7);
-      ctx.quadraticCurveTo(26, -2, 22, 4);
-      ctx.lineTo(4, 5);
-      ctx.quadraticCurveTo(-12, 7, -14, -8);
+      ctx.moveTo(-15, -8);
+      ctx.quadraticCurveTo(2, -17, 19, -8);
+      ctx.quadraticCurveTo(28, -2, 23, 4);
+      ctx.lineTo(4, 4);
+      ctx.quadraticCurveTo(-13, 6, -15, -8);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Expressive Green Eye
+      // Nostril
+      ctx.fillStyle = "#450a0a";
+      ctx.beginPath();
+      ctx.ellipse(20, -3, 2, 1.1, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expressive Emerald Green Eye
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.ellipse(3, -5, 5.5, 4.2, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(3.5, -5.5, 5.8, 4.4, -0.15, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#12234B";
+      ctx.strokeStyle = "#0b152e";
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.fillStyle = "#16a34a";
+      ctx.fillStyle = eyeFlare > 0.15 ? "#4ade80" : "#16a34a";
       ctx.beginPath();
-      ctx.arc(4.2, -5, 2.8, 0, Math.PI * 2);
+      ctx.arc(4.8, -5.5, 3.1, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(4.8, -5, 1.4, 0, Math.PI * 2);
+      ctx.arc(5.4, -5.5, 1.3, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.arc(5.5, -6, 0.9, 0, Math.PI * 2);
+      ctx.arc(6.1, -6.5, 1.0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Gold Ear Ring / Aztec Ornament
-      ctx.fillStyle = "#F5B700";
+      // Signature Video Horizontal Emerald-Green Eye Lens Flare (0:06-0:07!)
+      if (eyeFlare > 0.05) {
+        ctx.save();
+        ctx.translate(4.8, -5.5);
+        const flareW = 48 + eyeFlare * 75;
+        const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
+        grad.addColorStop(0, "rgba(74, 222, 128, 0)");
+        grad.addColorStop(0.45, `rgba(74, 222, 128, ${eyeFlare * 0.9})`);
+        grad.addColorStop(0.5, `rgba(255, 255, 255, ${eyeFlare})`);
+        grad.addColorStop(0.55, `rgba(74, 222, 128, ${eyeFlare * 0.9})`);
+        grad.addColorStop(1, "rgba(74, 222, 128, 0)");
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, flareW, 2.2 + eyeFlare * 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bright emerald star core
+        ctx.fillStyle = `rgba(187, 247, 208, ${eyeFlare})`;
+        ctx.shadowColor = "#22c55e";
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5 + eyeFlare * 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Aztec Gold Ear Ornament
+      ctx.fillStyle = "#e2a43b";
       ctx.beginPath();
-      ctx.arc(-8, 1, 3.5, 0, Math.PI * 2);
+      ctx.arc(-8.5, 1, 3.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#12234B";
+      ctx.strokeStyle = "#0b152e";
       ctx.lineWidth = 1.4;
       ctx.stroke();
-
-      ctx.restore();
-    }
-
-    function drawHouseWheel(ctx, cx, cy, radius, angle, glowIntensity = 0) {
-      const n = state.houses.length;
-      if (n === 0) return;
-      const sliceAngle = (Math.PI * 2) / n;
-
-      ctx.save();
-      ctx.translate(cx, cy);
-
-      // Outer Golden Rim Glow
-      ctx.beginPath();
-      ctx.arc(0, 0, radius + 8, 0, Math.PI * 2);
       ctx.fillStyle = "#0b152e";
-      ctx.shadowColor = glowIntensity > 0 ? "#F5B700" : "rgba(0, 168, 198, 0.35)";
-      ctx.shadowBlur = 16 + glowIntensity * 28;
-      ctx.fill();
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = "#F5B700";
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Draw Slices
-      ctx.rotate(angle);
-      state.houses.forEach((h, i) => {
-        const startA = i * sliceAngle;
-        const endA = startA + sliceAngle;
-        const midA = startA + sliceAngle / 2;
-
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, radius, startA, endA);
-        ctx.closePath();
-        ctx.fillStyle = h.color;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "rgba(255,255,255,0.35)";
-        ctx.stroke();
-
-        // Slice Label & Custom Logo / Icon
-        ctx.save();
-        ctx.rotate(midA);
-
-        const img = wheelState.houseImages.get(h.id);
-        const logoDist = radius * 0.68;
-        const logoSize = Math.min(34, radius * 0.24);
-        if (img && img.complete && img.naturalWidth > 0) {
-          ctx.save();
-          ctx.translate(logoDist, 0);
-          ctx.rotate(Math.PI / 2);
-          ctx.beginPath();
-          ctx.arc(0, 0, logoSize * 0.58, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255,255,255,0.92)";
-          ctx.fill();
-          ctx.drawImage(img, -logoSize / 2, -logoSize / 2, logoSize, logoSize);
-          ctx.restore();
-        } else {
-          ctx.font = `${Math.round(logoSize * 0.85)}px Inter, sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(h.icon || "🏫", logoDist, 0);
-        }
-
-        // House Name
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = `800 ${Math.max(10, Math.round(radius * 0.088))}px Inter, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.shadowColor = "rgba(0,0,0,0.65)";
-        ctx.shadowBlur = 4;
-        ctx.fillText(h.name, radius * 0.4, 0);
-        ctx.restore();
-      });
-
-      // Rim Pegs
-      for (let i = 0; i < n; i++) {
-        const a = i * sliceAngle;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * (radius - 3), Math.sin(a) * (radius - 3), 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#F5B700";
-        ctx.fill();
-      }
-
-      // Center Hub + Anticipation Energy Cracks (when Coatl dives behind!)
-      if (glowIntensity > 0.02) {
-        ctx.save();
-        for (let i = 0; i < 12; i++) {
-          const rayA = (i / 12) * Math.PI * 2 + wheelState.elapsed * 2;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(Math.cos(rayA) * radius * (0.35 + glowIntensity * 0.7), Math.sin(rayA) * radius * (0.35 + glowIntensity * 0.7));
-          ctx.strokeStyle = i % 2 === 0 ? `rgba(245, 183, 0, ${glowIntensity * 0.9})` : `rgba(0, 168, 198, ${glowIntensity * 0.9})`;
-          ctx.lineWidth = 2 + glowIntensity * 4;
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
       ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.16, 0, Math.PI * 2);
-      ctx.fillStyle = "#12234B";
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#F5B700";
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.08, 0, Math.PI * 2);
-      ctx.fillStyle = glowIntensity > 0.1 ? "#00A8C6" : "#C42126";
+      ctx.arc(-8.5, 1, 1.5, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.restore();
-
-      // Top Golden Pointer Arrow
-      ctx.save();
-      ctx.translate(cx, cy - radius - 10);
-      ctx.fillStyle = "#F5B700";
-      ctx.strokeStyle = "#12234B";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 18);
-      ctx.lineTo(-12, -8);
-      ctx.lineTo(12, -8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
       ctx.restore();
     }
-
-    function startWheelAnimationLoop() {
-      if (wheelState.rafId) cancelAnimationFrame(wheelState.rafId);
-      wheelState.lastTime = performance.now();
-
-      const canvas = document.getElementById("coatl-wheel-canvas");
-      const ctx = canvas.getContext("2d");
-
-      const frame = (now) => {
-        if (!wheelState.open) return;
-        const dt = Math.min(0.05, (now - wheelState.lastTime) / 1000);
-        wheelState.lastTime = now;
-        wheelState.elapsed += dt;
-
-        // High-DPI responsive canvas sizing
-        const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const targetW = Math.max(300, Math.round(rect.width * dpr));
-        const targetH = Math.max(240, Math.round(rect.height * dpr));
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
-
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        const w = rect.width;
-        const h = rect.height;
-        const cx = w / 2;
-        const cy = h / 2;
-        const radius = Math.min(w, h) * 0.34;
-
+// ... existing code ... -->
         ctx.clearRect(0, 0, w, h);
+
+        // Compute dynamic speed intensity for cosmic arena speed-lines
+        let arenaSpeed = 0.25;
+        if (wheelState.stage === "spinning") arenaSpeed = 0.95;
+        else if (wheelState.stage === "bursting") arenaSpeed = 1.65;
+        else if (wheelState.stage === "revealed") arenaSpeed = 0.35;
+
+        // Draw Video-Style Dark Cosmic Perspective Grid, Stars & Anime Speed Lines
+        drawCosmicGridBackground(ctx, w, h, dt, arenaSpeed);
 
         // Rotating Radiant Light Rays in Stage 4 (Revealed)
         if (wheelState.stage === "revealed" && wheelState.winnerHouse) {
@@ -2931,7 +1871,7 @@
             ctx.moveTo(0, 0);
             ctx.arc(0, 0, Math.max(w, h), a1, a2);
             ctx.closePath();
-            ctx.fillStyle = i % 2 === 0 ? `${wheelState.winnerHouse.color}28` : "rgba(245, 183, 0, 0.08)";
+            ctx.fillStyle = i % 2 === 0 ? `${wheelState.winnerHouse.color}30` : "rgba(56, 189, 248, 0.08)";
             ctx.fill();
           }
           ctx.restore();
@@ -2947,15 +1887,17 @@
         let coatlZ = 1;
         let coatlScale = 0.92;
         let coatlAlpha = 1;
-        let coatlFlare = 0;
+        let eyeFlare = 0;
+        let sonicBoost = 0;
+        let roarAmount = 0;
 
         if (wheelState.stage === "idle") {
-          // Stage 1: Gentle majestic halo orbit around the outer edge of the wheel
-          const t = wheelState.elapsed * 1.1;
-          coatlX = cx + Math.cos(t) * (radius * 1.32);
+          // Stage 1: Majestic halo orbit over the cosmic grid
+          const t = wheelState.elapsed * 1.15;
+          coatlX = cx + Math.cos(t) * (radius * 1.34);
           coatlY = cy + Math.sin(t) * (radius * 1.02);
           coatlZ = Math.sin(t) >= 0 ? 1 : -1;
-          coatlScale = 0.85 + Math.sin(t) * 0.14;
+          coatlScale = 0.86 + Math.sin(t) * 0.14;
           coatlAlpha = coatlZ < 0 ? 0.65 : 1;
         } else if (wheelState.stage === "spinning") {
           const tSec = (now - wheelState.stageStartTime) / 1000;
@@ -2975,58 +1917,66 @@
             }
           }
 
-          if (progress < 0.78) {
-            // Stage 2: Dynamic orbital & figure-8 flight around the wheel
-            const f = tSec * 3.8;
-            coatlX = cx + Math.cos(f) * (radius * 1.38);
+          if (progress < 0.74) {
+            // Stage 2: High-speed vortex coil around the wheel with cyan sparkles (0:01-0:04 of video)
+            const f = tSec * 4.2;
+            coatlX = cx + Math.cos(f) * (radius * 1.42);
             coatlY = cy + Math.sin(f * 2) * (radius * 0.68);
             coatlZ = Math.sin(f) >= 0 ? 1 : -1;
-            coatlScale = 0.92 + Math.sin(f) * 0.22;
-            coatlAlpha = coatlZ < 0 ? 0.55 : 1;
-            if (Math.random() < 0.65) spawnCoatlMagicParticle(coatlX, coatlY, false);
+            coatlScale = 0.94 + Math.sin(f) * 0.24;
+            coatlAlpha = coatlZ < 0 ? 0.58 : 1;
+            sonicBoost = 0.25;
+            if (Math.random() < 0.75) spawnCoatlMagicParticle(coatlX, coatlY, false, true);
           } else {
-            // Stage 3a: Final ~0.8s — Coatl dives BEHIND the wheel & wheel shudders with energy!
+            // Stage 3a: Coatl dives BEHIND the wheel, coils & ROARS with emerald eye flare + cyan chest runes (0:06-0:07 of video!)
             if (!wheelState.swellPlayed) {
               wheelState.swellPlayed = true;
               playAnticipationSwell();
             }
-            const diveP = (progress - 0.78) / 0.22; // 0 -> 1
+            const diveP = (progress - 0.74) / 0.26; // 0 -> 1
+            if (diveP > 0.35 && !wheelState.roarPlayed) {
+              wheelState.roarPlayed = true;
+              playCoatlRoarSound();
+            }
             coatlZ = -1;
-            coatlX = cx + (1 - diveP) * radius * 0.85 * Math.cos(tSec * 5);
-            coatlY = cy + (1 - diveP) * radius * 0.4;
-            coatlScale = 0.85 - diveP * 0.25;
-            coatlAlpha = Math.max(0.25, 1 - diveP * 0.55);
+            coatlX = cx + (1 - diveP) * radius * 0.75 * Math.cos(tSec * 6);
+            coatlY = cy + (1 - diveP) * radius * 0.35;
+            coatlScale = 0.85 + diveP * 0.25;
+            coatlAlpha = Math.max(0.45, 1 - diveP * 0.25);
+            eyeFlare = Math.min(1, diveP * 1.4);
+            roarAmount = Math.min(1, diveP * 1.5);
             wheelGlow = diveP;
-            const shakeMag = diveP * 4.5;
+            const shakeMag = diveP * 5.2;
             wheelJitterX = (Math.random() - 0.5) * shakeMag * 2;
             wheelJitterY = (Math.random() - 0.5) * shakeMag * 2;
-            if (Math.random() < 0.8) spawnCoatlMagicParticle(cx, cy, true);
+            if (Math.random() < 0.85) spawnCoatlMagicParticle(cx, cy, true, false);
           }
 
           if (progress >= 1) {
             launchBurstThrough(cx, cy, radius);
           }
         } else if (wheelState.stage === "bursting") {
-          // Stage 3b: BOOM! Coatl bursts STRAIGHT THROUGH the back of the wheel toward the viewer!
+          // Stage 3b: BLAZING SONIC BURST THROUGH THE BACK OF THE WHEEL! (0:08 of video)
           wheelVisible = false;
           const tSec = (now - wheelState.stageStartTime) / 1000;
           const bp = Math.min(1, tSec / wheelState.burstDuration);
           coatlZ = 1;
+          sonicBoost = Math.max(0, 1 - bp * 0.75);
+          eyeFlare = Math.max(0, 1 - bp * 1.1);
+          roarAmount = Math.max(0, 1 - bp * 1.2);
 
           if (bp < 0.45) {
             const p = bp / 0.45;
-            coatlX = cx + Math.sin(p * Math.PI) * 18;
-            coatlY = cy - p * 35;
-            coatlScale = 0.65 + p * 1.45; // Heroic scale-up toward viewer!
-            coatlFlare = p;
+            coatlX = cx + Math.sin(p * Math.PI) * 20;
+            coatlY = cy - p * 38;
+            coatlScale = 0.72 + p * 1.48; // Heroic zoom straight toward viewer!
           } else {
             const p = (bp - 0.45) / 0.55;
-            coatlX = cx + Math.sin(p * Math.PI * 1.2) * (radius * 1.15);
-            coatlY = cy - 35 - Math.sin(p * Math.PI) * (radius * 0.75);
-            coatlScale = 2.1 - p * 1.05;
-            coatlFlare = Math.max(0, 1 - p);
+            coatlX = cx + Math.sin(p * Math.PI * 1.25) * (radius * 1.2);
+            coatlY = cy - 38 - Math.sin(p * Math.PI) * (radius * 0.75);
+            coatlScale = 2.2 - p * 1.15;
           }
-          if (Math.random() < 0.85) spawnCoatlMagicParticle(coatlX, coatlY, true);
+          if (Math.random() < 0.9) spawnCoatlMagicParticle(coatlX, coatlY, true, false);
 
           if (bp >= 1) {
             showHeroicReveal();
@@ -3034,1104 +1984,44 @@
         } else if (wheelState.stage === "revealed") {
           // Stage 4: Coatl loops triumphantly around the radiant house reveal
           wheelVisible = false;
-          const t = wheelState.elapsed * 1.35;
-          coatlX = cx + Math.cos(t) * (radius * 1.45);
+          const t = wheelState.elapsed * 1.4;
+          coatlX = cx + Math.cos(t) * (radius * 1.48);
           coatlY = cy + Math.sin(t) * (radius * 1.12);
           coatlZ = 1;
           coatlScale = 0.92;
-          if (Math.random() < 0.35) spawnCoatlMagicParticle(coatlX, coatlY, false);
+          if (Math.random() < 0.4) spawnCoatlMagicParticle(coatlX, coatlY, false, true);
         }
 
         // Update Coatl trailing spline
         const prevHead = wheelState.coatlTrail[0] || { x: coatlX - 1, y: coatlY };
         const heading = Math.atan2(coatlY - prevHead.y, coatlX - prevHead.x);
         wheelState.coatlTrail.unshift({ x: coatlX, y: coatlY });
-        if (wheelState.coatlTrail.length > 22) wheelState.coatlTrail.pop();
+        if (wheelState.coatlTrail.length > 24) wheelState.coatlTrail.pop();
 
         // Draw Coatl BEHIND wheel if z < 0
         if (coatlZ < 0) {
-          drawIllustratedCoatl(ctx, coatlX, coatlY, heading, coatlScale, coatlAlpha, wheelState.coatlTrail, coatlFlare);
+          drawIllustratedCoatl(ctx, coatlX, coatlY, heading, coatlScale, coatlAlpha, wheelState.coatlTrail, {
+            eyeFlare,
+            sonicBoost,
+            roarAmount
+          });
         }
 
         // Draw Wheel (Idle / Spinning)
         if (wheelVisible) {
           drawHouseWheel(ctx, cx + wheelJitterX, cy + wheelJitterY, radius, wheelState.wheelAngle, wheelGlow);
         }
-
-        // Draw Shattered Radial Shards (Bursting)
-        if (wheelState.shards.length > 0) {
-          wheelState.shards.forEach(s => {
-            s.x += s.vx * dt;
-            s.y += s.vy * dt;
-            s.rot += s.vrot * dt;
-            s.alpha = Math.max(0, s.alpha - dt * 1.15);
-            if (s.alpha <= 0) return;
-
-            ctx.save();
-            ctx.globalAlpha = s.alpha;
-            ctx.translate(s.x, s.y);
-            ctx.rotate(s.rot);
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.arc(0, 0, s.radius, s.startA, s.endA);
-            ctx.closePath();
-            ctx.fillStyle = s.house.color;
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = "#F5B700";
-            ctx.stroke();
-            ctx.restore();
-          });
-        }
-
-        // Draw Expanding Shockwave Rings
-        wheelState.shockwaves = wheelState.shockwaves.filter(sw => {
-          sw.r += (sw.maxR - sw.r) * dt * 6.5;
-          sw.alpha = Math.max(0, sw.alpha - dt * 1.45);
-          if (sw.alpha <= 0.02) return false;
-          ctx.save();
-          ctx.globalAlpha = sw.alpha;
-          ctx.beginPath();
-          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-          ctx.strokeStyle = sw.color;
-          ctx.lineWidth = sw.width * sw.alpha;
-          ctx.stroke();
-          ctx.restore();
-          return true;
-        });
-
-        // Draw Magic Stardust & Feather Particles
-        wheelState.particles = wheelState.particles.filter(p => {
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.life -= p.decay * dt;
-          if (p.life <= 0) return false;
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, p.life);
-          ctx.fillStyle = p.color;
-          if (p.isFeather) {
-            ctx.translate(p.x, p.y);
-            ctx.rotate(p.life * 6);
-            ctx.beginPath();
-            ctx.ellipse(0, 0, p.size * 1.8, p.size * 0.65, 0, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-          return true;
-        });
-
-        // Draw Confetti
-        wheelState.confetti = wheelState.confetti.filter(c => {
-          c.x += c.vx * dt;
-          c.y += c.vy * dt;
-          c.vy += 320 * dt; // gravity
-          c.vx *= 0.99;
-          c.rot += c.vrot * dt;
-          c.life -= dt * 0.28;
-          if (c.life <= 0 || c.y > h + 30) return false;
-          ctx.save();
-          ctx.globalAlpha = Math.min(1, c.life * 2);
-          ctx.translate(c.x, c.y);
-          ctx.rotate(c.rot);
-          ctx.fillStyle = c.color;
-          ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
-          ctx.restore();
-          return true;
-        });
-
+// ... existing code ... -->
         // Draw Coatl IN FRONT of wheel if z >= 0
         if (coatlZ >= 0) {
-          drawIllustratedCoatl(ctx, coatlX, coatlY, heading, coatlScale, coatlAlpha, wheelState.coatlTrail, coatlFlare);
+          drawIllustratedCoatl(ctx, coatlX, coatlY, heading, coatlScale, coatlAlpha, wheelState.coatlTrail, {
+            eyeFlare,
+            sonicBoost,
+            roarAmount
+          });
         }
 
         ctx.restore();
         wheelState.rafId = requestAnimationFrame(frame);
       };
-
-      wheelState.rafId = requestAnimationFrame(frame);
-    }
-
-    // ==================== NAVIGATION & TV DISPLAY MODE ====================
-    function switchTab(tabName) {
-      state.activeTab = tabName;
-      document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
-      document.getElementById(`view-${tabName}`).classList.remove("hidden");
-
-      document.querySelectorAll(".nav-tab-btn").forEach(btn => {
-        const active = btn.dataset.tab === tabName;
-        btn.className = active
-          ? "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-bold flex items-center gap-1.5 transition-all bg-[#C42126] text-white shadow-sm"
-          : "nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-200 hover:text-white hover:bg-white/10";
-      });
-
-      document.querySelectorAll(".mobile-tab-btn").forEach(btn => {
-        const active = btn.dataset.tab === tabName;
-        btn.className = active
-          ? "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[#C42126] font-bold text-[11px]"
-          : "mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]";
-      });
-
-      if (tabName !== "scan" && scannerState.running) {
-        stopCameraScanner();
-      }
-      lucide.createIcons();
-    }
-
-    function setDisplayMode(enabled) {
-      state.displayMode = enabled;
-      const mainContainer = document.getElementById("main-container");
-      const lbCol = document.getElementById("leaderboard-col");
-      const feedCard = document.getElementById("feed-card");
-
-      if (enabled) {
-        switchTab("leaderboard");
-        document.body.classList.add("display-mode");
-        mainContainer.className = "flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-8 py-5";
-        document.getElementById("main-header").classList.add("hidden");
-        document.getElementById("view-only-banner").classList.add("hidden");
-        document.getElementById("mobile-bottom-nav").classList.add("hidden");
-        document.getElementById("leaderboard-controls").classList.add("hidden");
-        document.getElementById("display-mode-header").classList.remove("hidden");
-        document.getElementById("display-mode-header").classList.add("flex");
-        lbCol.className = "lg:col-span-9";
-        feedCard.className = "lg:col-span-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/15 shadow-xl overflow-hidden flex flex-col max-h-[80vh] text-white";
-      } else {
-        document.body.classList.remove("display-mode");
-        mainContainer.className = "flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-10";
-        document.getElementById("main-header").classList.remove("hidden");
-        if (!state.user) document.getElementById("view-only-banner").classList.remove("hidden");
-        document.getElementById("mobile-bottom-nav").classList.remove("hidden");
-        document.getElementById("leaderboard-controls").classList.remove("hidden");
-        document.getElementById("display-mode-header").classList.add("hidden");
-        document.getElementById("display-mode-header").classList.remove("flex");
-        lbCol.className = "lg:col-span-8";
-        feedCard.className = "lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[720px]";
-      }
-      renderLeaderboard();
-      renderFeed();
-      lucide.createIcons();
-    }
-
-    // ==================== RENDER FUNCTIONS ====================
-    function updateSeedBanners() {
-      const showScanSeed = Boolean(state.user) && state.houses.length === 0;
-      document.getElementById("seed-rca-banner").classList.toggle("hidden", !showScanSeed);
-    }
-
-    function renderAll() {
-      updateSeedBanners();
-      renderReasonChips();
-      renderHouseDropdowns();
-      renderSectionDropdown();
-      renderSelectedStudentCard();
-      renderLeaderboard();
-      renderFeed();
-      renderHouseManagement();
-      renderStudentRoster();
-      if (wheelState.open) renderWheelBalancePanel();
-      lucide.createIcons();
-    }
-
-    function renderReasonChips() {
-      const container = document.getElementById("reason-chips");
-      container.innerHTML = REASONS.map(r => {
-        const active = state.selectedReason === r.label;
-        return `
-          <button type="button" data-reason="${escapeHtml(r.label)}" class="reason-chip-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
-            active
-              ? "bg-[#12234B] text-white border-[#12234B] shadow-sm"
-              : "bg-slate-50 text-slate-700 border-slate-200 hover:border-[#00A8C6]"
-          }">
-            <span>${r.icon}</span>
-            <span>${escapeHtml(r.label)}</span>
-          </button>
-        `;
-      }).join("");
-    }
-
-    function renderHouseDropdowns() {
-      const houseOptions = state.houses.length > 0
-        ? state.houses.map(h => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.icon)} ${escapeHtml(h.name)}</option>`).join("")
-        : `<option value="">No houses yet</option>`;
-
-      ["qr-student-house", "modal-student-house"].forEach(id => {
-        const el = document.getElementById(id);
-        const prev = el.value;
-        el.innerHTML = houseOptions;
-        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
-      });
-
-      const filterOptions = `<option value="all">All Houses</option>` +
-        state.houses.map(h => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.icon)} ${escapeHtml(h.name)}</option>`).join("");
-
-      ["feed-house-filter-select", "roster-house-filter"].forEach(id => {
-        const el = document.getElementById(id);
-        const prev = el.value;
-        el.innerHTML = filterOptions;
-        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
-      });
-    }
-
-    function renderSectionDropdown() {
-      const el = document.getElementById("roster-section-filter");
-      const prev = el.value;
-      const sections = [...new Set(state.students.map(s => s.section).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-      el.innerHTML = `<option value="all">All Sections</option>` +
-        sections.map(sec => `<option value="${escapeHtml(sec)}">${escapeHtml(sec)}</option>`).join("");
-      if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
-    }
-
-    function renderSelectedStudentCard() {
-      if (!state.selectedStudent) return;
-      const student = state.selectedStudent;
-      const fullName = getStudentFullName(student);
-      const house = getHouseById(student.houseId);
-
-      document.getElementById("selected-student-banner").style.background = `linear-gradient(135deg, ${house.color} 0%, #12234B 160%)`;
-      document.getElementById("selected-student-crest").innerHTML = renderHouseLogoMarkup(house, "w-12 h-12", "text-3xl");
-      document.getElementById("selected-student-name").textContent = fullName;
-      document.getElementById("selected-student-id-badge").textContent = `ID: ${student.studentId}`;
-      const secBadge = document.getElementById("selected-student-section-badge");
-      if (student.section) {
-        secBadge.textContent = `Sec: ${student.section}`;
-        secBadge.classList.remove("hidden");
-      } else {
-        secBadge.classList.add("hidden");
-      }
-      document.getElementById("selected-student-house-name").textContent = house.name;
-      const mottoEl = document.getElementById("selected-student-house-motto");
-      mottoEl.textContent = house.motto ? `• ${house.motto}` : "";
-    }
-
-    function renderLeaderboard() {
-      const listEl = document.getElementById("house-leaderboard-list");
-      const isDark = state.displayMode;
-      const sorted = [...state.houses].sort((a, b) => b.totalPoints - a.totalPoints);
-      const maxPts = Math.max(1, ...sorted.map(h => h.totalPoints));
-
-      if (sorted.length === 0) {
-        listEl.className = "space-y-4";
-        listEl.innerHTML = `<div class="p-10 rounded-2xl border text-center text-sm font-semibold ${isDark ? "bg-white/5 border-white/10 text-slate-300" : "bg-white border-slate-200 text-slate-400"}">No houses created yet. Sign in and click "Initialize 8 Ron Clark Houses".</div>`;
-        return;
-      }
-
-      if (isDark) {
-        listEl.className = "grid grid-cols-2 md:grid-cols-4 gap-4";
-        listEl.innerHTML = sorted.map((h, idx) => {
-          const pct = Math.max(5, Math.round((h.totalPoints / maxPts) * 100));
-          const rankBadges = ["🥇 1st", "🥈 2nd", "🥉 3rd"];
-          const rankLabel = rankBadges[idx] || `#${idx + 1}`;
-          return `
-            <div class="rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md p-4 flex flex-col justify-between shadow-2xl relative overflow-hidden" style="border-top: 5px solid ${h.color};">
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <span class="px-2.5 py-1 rounded-lg bg-black/35 text-xs font-black tracking-wide text-white">${rankLabel}</span>
-                <span class="text-xs font-bold text-slate-300 truncate">${escapeHtml(h.motto || "")}</span>
-              </div>
-              <div class="flex flex-col items-center text-center my-2">
-                <div class="w-24 h-24 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center p-2 mb-3 shadow-inner">
-                  ${renderHouseLogoMarkup(h, "w-20 h-20", "text-5xl")}
-                </div>
-                <h3 class="text-xl font-black tracking-tight text-white truncate w-full">${escapeHtml(h.name)}</h3>
-                <p class="text-4xl font-black tracking-tight mt-1 text-white">${h.totalPoints.toLocaleString()}</p>
-                <p class="text-[11px] font-bold uppercase tracking-widest text-slate-300">Points</p>
-              </div>
-              <div class="w-full h-2.5 rounded-full overflow-hidden bg-white/15 mt-3">
-                <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${h.color};"></div>
-              </div>
-            </div>
-          `;
-        }).join("");
-        return;
-      }
-
-      listEl.className = "space-y-3.5";
-      listEl.innerHTML = sorted.map((h, idx) => {
-        const pct = Math.max(4, Math.round((h.totalPoints / maxPts) * 100));
-        const rankBadges = ["🥇", "🥈", "🥉"];
-        const rankLabel = rankBadges[idx] || `#${idx + 1}`;
-        return `
-          <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all">
-            <div class="flex items-center justify-between gap-4 mb-3">
-              <div class="flex items-center gap-3.5 min-w-0">
-                <div class="w-14 h-14 rounded-2xl flex items-center justify-center p-1.5 shadow-sm shrink-0 bg-slate-50" style="border: 2px solid ${h.color};">
-                  ${renderHouseLogoMarkup(h, "w-11 h-11", "text-3xl")}
-                </div>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <span class="text-lg font-black">${rankLabel}</span>
-                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 truncate">${escapeHtml(h.name)}</h3>
-                  </div>
-                  ${h.motto ? `<p class="text-xs font-semibold text-slate-500 truncate">${escapeHtml(h.motto)}</p>` : ""}
-                </div>
-              </div>
-              <div class="text-right shrink-0">
-                <p class="text-2xl sm:text-3xl font-black tracking-tight" style="color: ${h.color};">${h.totalPoints.toLocaleString()}</p>
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Points</p>
-              </div>
-            </div>
-            <div class="w-full h-3 rounded-full overflow-hidden bg-slate-100">
-              <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${h.color};"></div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderFeed() {
-      const isDark = state.displayMode;
-      const feedHeader = document.getElementById("feed-header");
-      feedHeader.className = isDark
-        ? "p-4 border-b border-white/15 space-y-3"
-        : "p-4 sm:p-5 border-b border-slate-100 space-y-3";
-
-      const filtered = state.feedHouseFilter === "all"
-        ? state.pointAwards
-        : state.pointAwards.filter(a => a.houseId === state.feedHouseFilter);
-
-      const listEl = document.getElementById("points-feed-list");
-      if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="py-12 text-center text-sm font-semibold ${isDark ? "text-slate-300" : "text-slate-400"}">No points awarded yet.</div>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(award => {
-        const house = getHouseById(award.houseId);
-        const houseColor = house.color || award.houseColor || "#12234B";
-        const houseName = house.name || award.houseName || "House";
-        const fullName = award.studentName || award.studentId;
-        const teacher = award.awardedBy || award.teacherName || "Staff";
-        const ts = award.createdAt || award.timestamp;
-        return `
-          <div class="p-3.5 rounded-xl border transition-all ${
-            isDark ? "bg-white/5 border-white/10" : "bg-slate-50/80 border-slate-100 hover:bg-white hover:shadow-sm"
-          }">
-            <div class="flex items-start justify-between gap-2.5">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="font-extrabold text-sm">${escapeHtml(fullName)}</span>
-                  ${award.section ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isDark ? "bg-white/15 text-slate-200" : "bg-slate-200/80 text-slate-700"}">${escapeHtml(award.section)}</span>` : ""}
-                </div>
-                <div class="mt-1">
-                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background-color: ${houseColor};">
-                    ${renderHouseLogoMarkup(house, "w-3.5 h-3.5 rounded-sm bg-white/90 p-0.5", "text-xs")}
-                    <span>${escapeHtml(houseName)}</span>
-                  </span>
-                </div>
-                <p class="text-xs font-semibold mt-1.5 ${isDark ? "text-[#00A8C6]" : "text-[#12234B]"}">
-                  ${escapeHtml(award.reason || "House Points")}
-                </p>
-                ${award.note ? `<p class="text-[11px] italic mt-0.5 ${isDark ? "text-slate-300" : "text-slate-600"}">"${escapeHtml(award.note)}"</p>` : ""}
-                <p class="text-[11px] mt-1 text-slate-400">
-                  By <span class="font-semibold">${escapeHtml(teacher)}</span> • ${formatRelativeTime(ts)}
-                </p>
-              </div>
-              <div class="px-2.5 py-1 rounded-xl font-black text-sm shrink-0 bg-emerald-500/15 text-emerald-500 border border-emerald-500/20">
-                +${award.points}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderHouseManagement() {
-      const grid = document.getElementById("house-settings-grid");
-      if (state.houses.length === 0) {
-        grid.innerHTML = `<div class="col-span-full p-10 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-400">No houses yet. Click "Initialize 8 Ron Clark Houses" above to get started.</div>`;
-        return;
-      }
-
-      grid.innerHTML = state.houses.map(h => {
-        const hasLogo = Boolean(getHouseLogoSrc(h));
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-4" style="border-top: 4px solid ${h.color};">
-            <div class="flex items-start gap-3">
-              <div class="w-16 h-16 rounded-2xl flex items-center justify-center p-1.5 shrink-0 bg-slate-50 border border-slate-200">
-                ${renderHouseLogoMarkup(h, "w-12 h-12", "text-3xl")}
-              </div>
-              <div class="min-w-0 flex-1">
-                <h3 class="font-extrabold text-slate-900 text-base truncate">${escapeHtml(h.name)}</h3>
-                ${h.motto ? `<p class="text-[11px] font-semibold text-slate-500 truncate">${escapeHtml(h.motto)}</p>` : ""}
-                <p class="text-sm font-black mt-1" style="color: ${h.color};">${h.totalPoints.toLocaleString()} pts</p>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-              <label class="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#00A8C6]/10 hover:bg-[#00A8C6]/20 text-[#007a91] text-xs font-bold cursor-pointer transition-colors">
-                <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
-                <span>${hasLogo ? "Change Logo" : "Upload Logo"}</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="house-logo-input hidden" data-house-id="${escapeHtml(h.id)}" />
-              </label>
-              ${hasLogo ? `
-                <button type="button" data-action="remove-logo" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors" title="Remove custom logo">
-                  Remove
-                </button>
-              ` : ""}
-            </div>
-
-            <div class="flex items-center justify-between gap-1 pt-2 border-t border-slate-100">
-              <button type="button" data-action="reset-house-points" data-house-id="${escapeHtml(h.id)}" class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors">
-                Reset Pts
-              </button>
-              <div class="flex items-center gap-1">
-                <button type="button" data-action="edit-house" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-[#12234B] hover:bg-slate-100 transition-colors">
-                  Edit
-                </button>
-                <button type="button" data-action="delete-house" data-house-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-[#C42126] hover:bg-rose-50 transition-colors">
-                  Delete
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderStudentRoster() {
-      const tbody = document.getElementById("student-roster-tbody");
-      const q = state.rosterSearch.toLowerCase().trim();
-      const sf = state.rosterSectionFilter;
-      const hf = state.rosterHouseFilter;
-
-      const filtered = state.students
-        .filter(s => {
-          const matchesHouse = hf === "all" || s.houseId === hf;
-          const matchesSection = sf === "all" || s.section === sf;
-          const matchesQuery =
-            !q ||
-            s.studentId.toLowerCase().includes(q) ||
-            s.lastName.toLowerCase().includes(q) ||
-            s.firstName.toLowerCase().includes(q) ||
-            s.section.toLowerCase().includes(q);
-          return matchesHouse && matchesSection && matchesQuery;
-        })
-        .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
-
-      document.getElementById("roster-count-text").textContent = `${state.students.length} students registered`;
-
-      if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">No matching students found.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(s => {
-        const house = getHouseById(s.houseId);
-        return `
-          <tr class="hover:bg-slate-50/80 transition-colors">
-            <td class="py-3 px-4 font-mono text-xs font-bold text-slate-500">${escapeHtml(s.studentId)}</td>
-            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(s.lastName)}</td>
-            <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(s.firstName)}</td>
-            <td class="py-3 px-4">
-              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">${escapeHtml(s.section || "—")}</span>
-            </td>
-            <td class="py-3 px-4">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold text-white" style="background-color: ${house.color};">
-                ${renderHouseLogoMarkup(house, "w-4 h-4 rounded-sm bg-white/90 p-0.5", "text-xs")}
-                <span>${escapeHtml(house.name)}</span>
-              </span>
-            </td>
-            <td class="py-3 px-4 text-right">
-              <div class="inline-flex items-center gap-1">
-                <button type="button" data-action="edit-student" data-student-id="${escapeHtml(s.studentId)}" class="p-1.5 rounded-lg text-slate-500 hover:text-[#12234B] hover:bg-slate-100 transition-colors" title="Edit student">
-                  <i data-lucide="pencil" class="w-4 h-4"></i>
-                </button>
-                <button type="button" data-action="delete-student" data-student-id="${escapeHtml(s.studentId)}" class="p-1.5 rounded-lg text-slate-500 hover:text-[#C42126] hover:bg-rose-50 transition-colors" title="Delete student">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    // ==================== MODALS ====================
-    function openConfirmModal(title, message, onConfirm) {
-      document.getElementById("confirm-modal-title").textContent = title;
-      document.getElementById("confirm-modal-msg").textContent = message;
-      state.confirmCallback = onConfirm;
-      document.getElementById("confirm-modal").classList.remove("hidden");
-    }
-
-    function closeConfirmModal() {
-      state.confirmCallback = null;
-      document.getElementById("confirm-modal").classList.add("hidden");
-    }
-
-    function openEditStudentModal(studentId) {
-      if (!requireSignedIn()) return;
-      const s = state.students.find(st => st.studentId === studentId);
-      if (!s) return;
-      document.getElementById("student-modal-title").textContent = "Edit Student";
-      document.getElementById("modal-edit-original-id").value = s.studentId;
-      document.getElementById("modal-student-id").value = s.studentId;
-      document.getElementById("modal-student-last-name").value = s.lastName;
-      document.getElementById("modal-student-first-name").value = s.firstName;
-      document.getElementById("modal-student-section").value = s.section;
-      document.getElementById("modal-student-house").value = s.houseId;
-      document.getElementById("student-modal").classList.remove("hidden");
-    }
-
-    function openEditHouseModal(houseId) {
-      if (!requireSignedIn()) return;
-      const h = state.houses.find(item => item.id === houseId);
-      if (!h) return;
-      document.getElementById("house-modal-title").textContent = "Edit House";
-      document.getElementById("modal-house-id").value = h.id;
-      document.getElementById("modal-house-name").value = h.name;
-      document.getElementById("modal-house-motto").value = h.motto || "";
-      document.getElementById("modal-house-icon").value = h.icon || "🏫";
-      document.getElementById("modal-house-color").value = h.color || "#2563eb";
-      document.getElementById("house-modal").classList.remove("hidden");
-    }
-
-    // ==================== EVENT LISTENERS (ZERO INLINE HANDLERS) ====================
-    function attachEventListeners() {
-      // Auth buttons
-      document.getElementById("google-signin-btn").addEventListener("click", handleGoogleSignIn);
-      document.getElementById("banner-signin-btn").addEventListener("click", handleGoogleSignIn);
-      document.getElementById("google-signout-btn").addEventListener("click", handleGoogleSignOut);
-      document.getElementById("dismiss-error-banner-btn").addEventListener("click", hideErrorBanner);
-
-      // Navigation tabs
-      document.querySelectorAll(".nav-tab-btn, .mobile-tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-      });
-
-      // TV Display Mode
-      document.getElementById("header-display-btn").addEventListener("click", () => setDisplayMode(true));
-      document.getElementById("enter-display-mode-btn").addEventListener("click", () => setDisplayMode(true));
-      document.getElementById("exit-display-mode-btn").addEventListener("click", () => setDisplayMode(false));
-
-      // Campus Logo Upload & Remove
-      document.getElementById("campus-logo-upload-input").addEventListener("change", (e) => {
-        const file = e.target.files?.[0];
-        e.target.value = "";
-        if (file) uploadCampusLogo(file);
-      });
-      document.getElementById("remove-campus-logo-btn").addEventListener("click", removeCampusLogo);
-
-      // Initialize 8 Ron Clark Houses buttons
-      document.querySelectorAll(".seed-rca-trigger").forEach(btn => {
-        btn.addEventListener("click", initializeRonClarkHouses);
-      });
-
-      // Manual / USB Scanner lookup
-      document.getElementById("manual-lookup-form").addEventListener("submit", (e) => {
-        e.preventDefault();
-        handleStudentLookup(document.getElementById("manual-id-input").value);
-      });
-
-      // Quick Test Lookups
-      document.getElementById("demo-random-btn").addEventListener("click", () => {
-        if (state.students.length === 0) {
-          showToast("No Students Yet", "Add or import students first to test a random lookup.", "info");
-          return;
-        }
-        const rand = state.students[Math.floor(Math.random() * state.students.length)];
-        document.getElementById("manual-id-input").value = rand.studentId;
-        handleStudentLookup(rand.studentId);
-      });
-
-      document.getElementById("demo-unknown-btn").addEventListener("click", () => {
-        const fakeId = String(Math.floor(900000 + Math.random() * 99999));
-        document.getElementById("manual-id-input").value = fakeId;
-        handleStudentLookup(fakeId);
-      });
-
-      // Live Student Name Search Autocomplete
-      const nameSearchInput = document.getElementById("student-name-search-input");
-      const nameSearchDropdown = document.getElementById("student-name-dropdown");
-      const clearNameSearchBtn = document.getElementById("clear-name-search-btn");
-      const nameSearchWrapper = document.getElementById("name-search-wrapper");
-
-      nameSearchInput.addEventListener("input", (e) => {
-        renderNameSearchDropdown(e.target.value);
-      });
-
-      nameSearchInput.addEventListener("focus", (e) => {
-        if (e.target.value.trim()) renderNameSearchDropdown(e.target.value);
-      });
-
-      nameSearchInput.addEventListener("keydown", (e) => {
-        const count = state.nameSearchMatches.length;
-        if (e.key === "Escape") {
-          closeNameSearchDropdown();
-          return;
-        }
-        if (count === 0) return;
-
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          state.nameSearchActiveIndex = (state.nameSearchActiveIndex + 1) % count;
-          updateNameSearchHighlight();
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          state.nameSearchActiveIndex = (state.nameSearchActiveIndex - 1 + count) % count;
-          updateNameSearchHighlight();
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          const chosen = state.nameSearchMatches[state.nameSearchActiveIndex] || state.nameSearchMatches[0];
-          if (chosen) selectStudentFromNameSearch(chosen.studentId);
-        }
-      });
-
-      nameSearchDropdown.addEventListener("click", (e) => {
-        const optionBtn = e.target.closest(".name-search-option");
-        if (!optionBtn) return;
-        const studentId = optionBtn.dataset.studentId;
-        if (studentId) selectStudentFromNameSearch(studentId);
-      });
-
-      clearNameSearchBtn.addEventListener("click", () => {
-        nameSearchInput.value = "";
-        clearNameSearchBtn.classList.add("hidden");
-        closeNameSearchDropdown();
-        nameSearchInput.focus();
-      });
-
-      document.addEventListener("click", (e) => {
-        if (!nameSearchWrapper.contains(e.target)) {
-          closeNameSearchDropdown();
-        }
-      });
-
-      // Camera scanner buttons & controls
-      document.getElementById("start-camera-btn").addEventListener("click", () => startCameraScanner());
-      document.getElementById("stop-camera-btn").addEventListener("click", stopCameraScanner);
-
-      document.getElementById("switch-engine-btn").addEventListener("click", () => {
-        const nextEngine = scannerState.engine === "native" ? "quagga" : "native";
-        startCameraScanner(nextEngine);
-      });
-
-      document.getElementById("camera-select").addEventListener("change", (e) => {
-        scannerState.selectedDeviceId = e.target.value;
-        if (scannerState.running) startCameraScanner(scannerState.engine);
-      });
-
-      document.getElementById("camera-zoom-slider").addEventListener("input", async (e) => {
-        const val = Number(e.target.value);
-        document.getElementById("camera-zoom-value").textContent = `${val.toFixed(1)}x`;
-        if (scannerState.activeTrack) {
-          try {
-            await scannerState.activeTrack.applyConstraints({ advanced: [{ zoom: val }] });
-          } catch (_) {}
-        }
-      });
-
-      document.getElementById("camera-torch-btn").addEventListener("click", async () => {
-        if (!scannerState.activeTrack) return;
-        const nextTorch = !scannerState.torchOn;
-        try {
-          await scannerState.activeTrack.applyConstraints({ advanced: [{ torch: nextTorch }] });
-          scannerState.torchOn = nextTorch;
-          document.getElementById("camera-torch-label").textContent = nextTorch ? "Flash On" : "Flash Off";
-        } catch (_) {
-          showToast("Flash Unavailable", "Could not toggle flashlight on this camera lens.", "warning");
-        }
-      });
-
-      // Clear / cancel student selection
-      document.getElementById("clear-selected-student-btn").addEventListener("click", clearSelectedStudent);
-      document.getElementById("cancel-quick-reg-btn").addEventListener("click", clearSelectedStudent);
-
-      // Spin House Wheel Triggers (Quick Register & Add/Edit Student Modal)
-      document.getElementById("qr-spin-wheel-btn").addEventListener("click", () => {
-        const first = document.getElementById("qr-student-first-name").value.trim();
-        const last = document.getElementById("qr-student-last-name").value.trim();
-        const section = document.getElementById("qr-student-section").value.trim();
-        openHouseWheelModal({
-          targetSelectId: "qr-student-house",
-          studentName: `${first} ${last}`.trim(),
-          studentSection: section,
-          excludeStudentId: null
-        });
-      });
-
-      document.getElementById("modal-spin-wheel-btn").addEventListener("click", () => {
-        const first = document.getElementById("modal-student-first-name").value.trim();
-        const last = document.getElementById("modal-student-last-name").value.trim();
-        const section = document.getElementById("modal-student-section").value.trim();
-        const origId = document.getElementById("modal-edit-original-id").value || null;
-        openHouseWheelModal({
-          targetSelectId: "modal-student-house",
-          studentName: `${first} ${last}`.trim(),
-          studentSection: section,
-          excludeStudentId: origId
-        });
-      });
-
-      // Cinematic House Wheel Modal Controls
-      document.getElementById("close-wheel-modal-btn").addEventListener("click", closeHouseWheelModal);
-      document.getElementById("wheel-spin-btn").addEventListener("click", triggerWheelSpin);
-      document.getElementById("wheel-spin-again-btn").addEventListener("click", () => {
-        resetWheelToIdle();
-        triggerWheelSpin();
-      });
-      document.getElementById("wheel-confirm-btn").addEventListener("click", () => {
-        if (wheelState.winnerHouse && wheelState.targetSelectId) {
-          const sel = document.getElementById(wheelState.targetSelectId);
-          if (sel) sel.value = wheelState.winnerHouse.id;
-          showToast("House Selected!", `${wheelState.winnerHouse.name} assigned in form.`);
-        }
-        closeHouseWheelModal();
-      });
-
-      document.getElementById("wheel-sound-toggle-btn").addEventListener("click", () => {
-        wheelState.soundEnabled = !wheelState.soundEnabled;
-        const label = document.getElementById("wheel-sound-label");
-        label.textContent = wheelState.soundEnabled ? "Sound On" : "Muted";
-      });
-
-      document.querySelectorAll(".wheel-balance-mode-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          wheelState.balanceMode = btn.dataset.balanceMode;
-          renderWheelBalancePanel();
-        });
-      });
-
-      // Quick Register Student submit
-      document.getElementById("quick-register-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (!requireSignedIn()) return;
-        const studentId = document.getElementById("qr-student-id").value.trim();
-        const firstName = document.getElementById("qr-student-first-name").value.trim();
-        const lastName = document.getElementById("qr-student-last-name").value.trim();
-        const section = document.getElementById("qr-student-section").value.trim();
-        const houseId = document.getElementById("qr-student-house").value;
-        if (!studentId || !firstName || !lastName || !section || !houseId) {
-          showToast("Missing Info", "Please fill in First Name, Last Name, Section, and House.", "warning");
-          return;
-        }
-        const saved = await saveStudent({ studentId, lastName, firstName, section, houseId });
-        if (saved) {
-          showToast("Student Registered!", `${firstName} ${lastName} (${section}) added.`);
-          state.selectedStudent = saved;
-          document.getElementById("quick-register-card").classList.add("hidden");
-          document.getElementById("award-card").classList.remove("hidden");
-          renderSelectedStudentCard();
-        }
-      });
-
-      // Point presets & custom input
-      const customPtsInput = document.getElementById("custom-points-input");
-      const updatePointUI = (pts) => {
-        state.selectedPoints = Math.max(1, Number(pts) || 1);
-        customPtsInput.value = state.selectedPoints;
-        document.getElementById("submit-award-label").textContent = `Award +${state.selectedPoints} Point${state.selectedPoints === 1 ? "" : "s"}`;
-        document.querySelectorAll(".point-preset-btn").forEach(btn => {
-          const active = Number(btn.dataset.points) === state.selectedPoints;
-          btn.className = active
-            ? "point-preset-btn py-3 rounded-xl border-2 border-[#C42126] bg-rose-50 font-extrabold text-base text-[#C42126] transition-all"
-            : "point-preset-btn py-3 rounded-xl border-2 border-slate-200 font-extrabold text-base text-slate-700 hover:border-[#C42126] hover:bg-rose-50 transition-all";
-        });
-      };
-
-      document.querySelectorAll(".point-preset-btn").forEach(btn => {
-        btn.addEventListener("click", () => updatePointUI(btn.dataset.points));
-      });
-      customPtsInput.addEventListener("input", (e) => updatePointUI(e.target.value));
-
-      // Reason chips delegation
-      document.getElementById("reason-chips").addEventListener("click", (e) => {
-        const btn = e.target.closest(".reason-chip-btn");
-        if (!btn) return;
-        state.selectedReason = btn.dataset.reason;
-        renderReasonChips();
-      });
-
-      // Award points submit
-      document.getElementById("award-points-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (!state.selectedStudent) return;
-        const points = Math.max(1, Number(customPtsInput.value) || 1);
-        const teacherName = document.getElementById("teacher-name-input").value || state.user?.displayName || "Staff";
-        const note = document.getElementById("award-note-input").value || "";
-        const ok = await awardPointsToStudent({
-          student: state.selectedStudent,
-          points,
-          reason: state.selectedReason,
-          note,
-          teacherName
-        });
-        if (ok) {
-          document.getElementById("award-note-input").value = "";
-          clearSelectedStudent();
-        }
-      });
-
-      // Feed House filter
-      document.getElementById("feed-house-filter-select").addEventListener("change", (e) => {
-        state.feedHouseFilter = e.target.value;
-        renderFeed();
-        lucide.createIcons();
-      });
-
-      // Roster search & filters
-      document.getElementById("roster-search-input").addEventListener("input", (e) => {
-        state.rosterSearch = e.target.value;
-        renderStudentRoster();
-        lucide.createIcons();
-      });
-      document.getElementById("roster-section-filter").addEventListener("change", (e) => {
-        state.rosterSectionFilter = e.target.value;
-        renderStudentRoster();
-        lucide.createIcons();
-      });
-      document.getElementById("roster-house-filter").addEventListener("change", (e) => {
-        state.rosterHouseFilter = e.target.value;
-        renderStudentRoster();
-        lucide.createIcons();
-      });
-
-      // Delegated Student Table actions
-      document.getElementById("student-roster-tbody").addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-action]");
-        if (!btn) return;
-        const action = btn.dataset.action;
-        const studentId = btn.dataset.studentId;
-        if (action === "edit-student") {
-          openEditStudentModal(studentId);
-        } else if (action === "delete-student") {
-          if (!requireSignedIn()) return;
-          const s = state.students.find(st => st.studentId === studentId);
-          if (!s) return;
-          openConfirmModal(
-            "Remove Student?",
-            `Remove ${getStudentFullName(s)} (ID: ${s.studentId}) from the roster?`,
-            () => deleteStudent(s.studentId)
-          );
-        }
-      });
-
-      // Delegated House Grid actions
-      const houseGrid = document.getElementById("house-settings-grid");
-      houseGrid.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-action]");
-        if (!btn) return;
-        const action = btn.dataset.action;
-        const houseId = btn.dataset.houseId;
-        const house = getHouseById(houseId);
-
-        if (action === "edit-house") {
-          openEditHouseModal(houseId);
-        } else if (action === "remove-logo") {
-          removeHouseLogo(houseId);
-        } else if (action === "reset-house-points") {
-          if (!requireSignedIn()) return;
-          openConfirmModal(
-            "Reset House Points?",
-            `Reset ${house.name}'s total points back to 0?`,
-            () => resetHousePoints(houseId)
-          );
-        } else if (action === "delete-house") {
-          if (!requireSignedIn()) return;
-          openConfirmModal(
-            "Delete House?",
-            `Delete ${house.name}? Existing students in this house will need to be reassigned.`,
-            () => deleteHouse(houseId)
-          );
-        }
-      });
-
-      // Delegated House Logo File Upload
-      houseGrid.addEventListener("change", (e) => {
-        const input = e.target.closest("input.house-logo-input");
-        if (!input) return;
-        const file = input.files?.[0];
-        const houseId = input.dataset.houseId;
-        input.value = "";
-        if (file && houseId) uploadHouseLogo(houseId, file);
-      });
-
-      // Add / Edit Student Modal
-      const studentModal = document.getElementById("student-modal");
-      const closeStudentModal = () => studentModal.classList.add("hidden");
-      document.getElementById("open-add-student-btn").addEventListener("click", () => {
-        if (!requireSignedIn()) return;
-        document.getElementById("student-modal-title").textContent = "Add Student";
-        document.getElementById("modal-edit-original-id").value = "";
-        document.getElementById("modal-student-id").value = "";
-        document.getElementById("modal-student-last-name").value = "";
-        document.getElementById("modal-student-first-name").value = "";
-        document.getElementById("modal-student-section").value = "";
-        studentModal.classList.remove("hidden");
-      });
-      document.getElementById("close-student-modal-btn").addEventListener("click", closeStudentModal);
-      document.getElementById("cancel-student-modal-btn").addEventListener("click", closeStudentModal);
-
-      document.getElementById("student-modal-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const originalId = document.getElementById("modal-edit-original-id").value || null;
-        const studentId = document.getElementById("modal-student-id").value.trim();
-        const lastName = document.getElementById("modal-student-last-name").value.trim();
-        const firstName = document.getElementById("modal-student-first-name").value.trim();
-        const section = document.getElementById("modal-student-section").value.trim();
-        const houseId = document.getElementById("modal-student-house").value;
-        if (!studentId || !lastName || !firstName || !section || !houseId) return;
-
-        const saved = await saveStudent({ studentId, lastName, firstName, section, houseId }, originalId);
-        if (saved) {
-          closeStudentModal();
-          showToast(originalId ? "Student Updated" : "Student Added", `${firstName} ${lastName} (ID: ${studentId}, Sec: ${section}) saved.`);
-        }
-      });
-
-      // Add / Edit House Modal
-      const houseModal = document.getElementById("house-modal");
-      const closeHouseModal = () => houseModal.classList.add("hidden");
-      document.getElementById("open-add-house-btn").addEventListener("click", () => {
-        if (!requireSignedIn()) return;
-        document.getElementById("house-modal-title").textContent = "Add Custom House";
-        document.getElementById("modal-house-id").value = "";
-        document.getElementById("modal-house-name").value = "";
-        document.getElementById("modal-house-motto").value = "";
-        document.getElementById("modal-house-icon").value = "🛡️";
-        document.getElementById("modal-house-color").value = "#2563eb";
-        houseModal.classList.remove("hidden");
-      });
-      document.getElementById("close-house-modal-btn").addEventListener("click", closeHouseModal);
-      document.getElementById("cancel-house-modal-btn").addEventListener("click", closeHouseModal);
-
-      document.getElementById("house-modal-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const id = document.getElementById("modal-house-id").value || null;
-        const name = document.getElementById("modal-house-name").value;
-        const motto = document.getElementById("modal-house-motto").value;
-        const icon = document.getElementById("modal-house-icon").value;
-        const color = document.getElementById("modal-house-color").value;
-        const ok = await saveHouse({ id, name, motto, icon, color });
-        if (ok) closeHouseModal();
-      });
-
-      // Confirmation Modal
-      document.getElementById("confirm-cancel-btn").addEventListener("click", closeConfirmModal);
-      document.getElementById("confirm-ok-btn").addEventListener("click", async () => {
-        const cb = state.confirmCallback;
-        closeConfirmModal();
-        if (cb) await cb();
-      });
-
-      // Download CSV Template
-      document.getElementById("download-csv-template-btn").addEventListener("click", () => {
-        const csvContent = [
-          "StudentID,LastName,FirstName,Section,House",
-          "1001,Lin,Maya,6A,Altruismo",
-          "1002,Grant,Lucas,6B,Reveur",
-          "1003,Patel,Ava,7A,Isibindi"
-        ].join("\n");
-        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "kiest_coatls_students_template.csv";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      });
-
-      // CSV File Upload & Batch Import
-      document.getElementById("csv-file-input").addEventListener("change", (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          document.getElementById("csv-textarea").value = ev.target.result || "";
-        };
-        reader.readAsText(file);
-      });
-
-      document.getElementById("import-csv-btn").addEventListener("click", async () => {
-        if (!requireSignedIn()) return;
-        const raw = document.getElementById("csv-textarea").value.trim();
-        if (!raw) {
-          showToast("Nothing to Import", "Paste CSV rows or upload a .csv file first.", "warning");
-          return;
-        }
-        if (state.houses.length === 0) {
-          showToast("No Houses Found", "Initialize the 8 Ron Clark Houses before importing students.", "warning");
-          return;
-        }
-
-        const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        const parsed = [];
-        for (const line of lines) {
-          const parts = line.split(",").map(p => p.trim());
-          if (parts.length < 4) continue;
-          const [studentId, lastName, firstName, section, houseQuery] = parts;
-          if (!studentId || !lastName || !firstName) continue;
-          if (normalizeText(studentId) === "studentid" || normalizeText(studentId) === "student id") continue;
-
-          const hq = normalizeText(houseQuery);
-          const matchedHouse =
-            state.houses.find(h => normalizeText(h.name) === hq || normalizeText(h.id) === hq) ||
-            state.houses[0];
-
-          parsed.push({
-            studentId,
-            lastName,
-            firstName,
-            section: section || "",
-            houseId: matchedHouse.id
-          });
-        }
-
-        if (parsed.length === 0) {
-          showToast("No Valid Rows", "Check format: StudentID, LastName, FirstName, Section, House", "error");
-          return;
-        }
-
-        try {
-          for (let i = 0; i < parsed.length; i += 450) {
-            const batch = writeBatch(db);
-            parsed.slice(i, i + 450).forEach(st => {
-              batch.set(doc(db, "students", st.studentId), st);
-            });
-            await batch.commit();
-          }
-          document.getElementById("csv-textarea").value = "";
-          showToast("CSV Import Complete", `Imported ${parsed.length} student${parsed.length === 1 ? "" : "s"} to Firebase.`);
-        } catch (err) {
-          handleFirestoreError(err, "import CSV students");
-        }
-      });
-    }
-
-    // ==================== INITIALIZATION ====================
-    async function init() {
-      attachEventListeners();
-      renderCampusLogos();
-      renderReasonChips();
-
-      const savedTeacher = localStorage.getItem("coatl_teacher_name");
-      if (savedTeacher) {
-        document.getElementById("teacher-name-input").value = savedTeacher;
-      }
-
-      lucide.createIcons();
-
-      try {
-        await getRedirectResult(auth);
-      } catch (err) {
-        console.error("Redirect sign-in error:", err);
-        showErrorBanner("Google Sign-In Redirect Failed", err);
-      }
-
-      onAuthStateChanged(auth, (user) => {
-        state.user = user;
-        updateAuthUI();
-      });
-
-      startFirestoreSync();
-    }
-
-    init();
-  </script>
-</body>
-</html>
+// ... existing code ... -->
