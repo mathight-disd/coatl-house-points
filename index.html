@@ -14,8 +14,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Quagga2 for High-Accuracy 1D Linear Barcode Scanning (Code 128 / Code 39) -->
-  <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
+  <!-- ZXing-JS for Strict, High-Accuracy 1D Linear Barcode Scanning (Code 128 / Code 39) -->
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 
   <style>
     :root {
@@ -379,7 +379,6 @@
             <!-- Wide Horizontal 1D Camera Viewport -->
             <div id="scanner-viewport" class="flex flex-col items-center justify-center border border-slate-200">
               <video id="scanner-video" autoplay playsinline muted class="hidden"></video>
-              <div id="quagga-target" class="hidden absolute inset-0 w-full h-full"></div>
               <canvas id="scanner-crop-canvas" class="hidden"></canvas>
 
               <!-- 1D Horizontal Targeting Reticle Overlay -->
@@ -422,17 +421,27 @@
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="scanner-format-select" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Barcode Format</label>
+                  <select id="scanner-format-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-[#00A8C6]">
+                    <option value="standard" selected>Code 128 + Code 39 (Recommended)</option>
+                    <option value="code128">Code 128 Only (Strictest)</option>
+                    <option value="code39">Code 39 Only</option>
+                    <option value="all">All 1D + QR Formats</option>
+                  </select>
+                </div>
+
                 <div id="camera-select-wrap" class="hidden">
                   <label for="camera-select" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Camera Lens</label>
                   <select id="camera-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-[#00A8C6]"></select>
                 </div>
 
-                <div id="camera-zoom-wrap" class="hidden">
+                <div id="camera-zoom-wrap" class="hidden sm:col-span-2">
                   <div class="flex items-center justify-between mb-1">
                     <label for="camera-zoom-slider" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Zoom</label>
-                    <span id="camera-zoom-value" class="text-[10px] font-extrabold text-[#12234B]">1.6x</span>
+                    <span id="camera-zoom-value" class="text-[10px] font-extrabold text-[#12234B]">1.3x</span>
                   </div>
-                  <input id="camera-zoom-slider" type="range" min="1" max="3" step="0.1" value="1.6" class="w-full accent-[#00A8C6] cursor-pointer" />
+                  <input id="camera-zoom-slider" type="range" min="1" max="3" step="0.1" value="1.3" class="w-full accent-[#00A8C6] cursor-pointer" />
                 </div>
               </div>
             </div>
@@ -1515,7 +1524,8 @@
     // Dual-Engine 1D Barcode Scanner State
     const scannerState = {
       running: false,
-      engine: "native",
+      engine: "native", // "native" | "zxing"
+      formatMode: "standard", // "standard" | "code128" | "code39" | "all"
       nativeSupported: false,
       stream: null,
       activeTrack: null,
@@ -1523,10 +1533,10 @@
       torchOn: false,
       rafId: null,
       lastFrameTime: 0,
+      frameCounter: 0,
       detector: null,
-      quaggaDetectedHandler: null,
-      pendingQuaggaCode: "",
-      pendingQuaggaTime: 0,
+      zxingReader: null,
+      recentReads: [],
       lastScanText: "",
       lastScanTime: 0
     };
@@ -2163,62 +2173,59 @@
             </div>
             <div class="min-w-0">
               <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(getStudentFullName(student))}</p>
-              <p class="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
-                <span>ID: ${escapeHtml(student.studentId)}</span>
-                <span>•</span>
-                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(student.section || "—")}</span>
+              <p class="text-[11px] font-semibold text-slate-500 truncate">
+                ID: ${escapeHtml(student.studentId)}${student.section ? ` • Sec: ${escapeHtml(student.section)}` : ""}
               </p>
             </div>
           </div>
-          ${house ? `<span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:${escapeHtml(house.color)}">${escapeHtml(house.name)}</span>` : ""}
+          ${house ? `<span class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white" style="background:${escapeHtml(house.color)}">${escapeHtml(house.name)}</span>` : ""}
         `;
-        item.addEventListener("mousedown", e => {
-          e.preventDefault();
-          pickStudentFromNameSearch(student);
-        });
+        item.addEventListener("click", () => pickStudentFromNameSearch(student));
         dropdown.appendChild(item);
       });
-
       dropdown.classList.remove("hidden");
     }
 
     function highlightNameSearchOption(newIndex) {
-      const dropdown = document.getElementById("student-name-dropdown");
-      const items = dropdown.querySelectorAll('[role="option"]');
-      if (items.length === 0) return;
-      state.nameSearchActiveIndex = (newIndex + items.length) % items.length;
-      items.forEach((el, idx) => {
-        el.classList.toggle("bg-[#00A8C6]/10", idx === state.nameSearchActiveIndex);
-        if (idx === state.nameSearchActiveIndex) {
-          el.scrollIntoView({ block: "nearest" });
-        }
+      const len = state.nameSearchMatches.length;
+      if (len === 0) return;
+      state.nameSearchActiveIndex = ((newIndex % len) + len) % len;
+      const options = document.querySelectorAll("#student-name-dropdown [role='option']");
+      options.forEach((opt, idx) => {
+        const active = idx === state.nameSearchActiveIndex;
+        opt.classList.toggle("bg-[#00A8C6]/10", active);
+        opt.classList.toggle("hover:bg-slate-50", !active);
+        if (active) opt.scrollIntoView({ block: "nearest" });
       });
     }
 
     function pickStudentFromNameSearch(student) {
-      document.getElementById("student-name-search-input").value = getStudentFullName(student);
+      const nameInput = document.getElementById("student-name-search-input");
+      nameInput.value = getStudentFullName(student);
       document.getElementById("clear-name-search-btn").classList.remove("hidden");
       closeNameSearchDropdown();
       selectStudentForAward(student);
     }
 
-    // ==================== DUAL-ENGINE 1D BADGE BARCODE SCANNER ====================
+    // ==================== 1D BARCODE SCANNER FEEDBACK & ENGINE ====================
     function playScanBeep() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
+        const now = ctx.currentTime;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(1180, ctx.currentTime);
-        osc.frequency.setValueAtTime(1560, ctx.currentTime + 0.06);
-        gain.gain.setValueAtTime(0.14, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.setValueAtTime(1560, now + 0.06);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
         osc.connect(gain);
         gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.17);
+        osc.start(now);
+        osc.stop(now + 0.15);
+        setTimeout(() => ctx.close().catch(() => {}), 220);
       } catch (_) {}
     }
 
@@ -2226,10 +2233,10 @@
       const reticle = document.getElementById("scanner-reticle");
       if (!reticle) return;
       reticle.classList.add("reticle-locked");
-      setTimeout(() => reticle.classList.remove("reticle-locked"), 550);
+      setTimeout(() => reticle.classList.remove("reticle-locked"), 450);
     }
 
-    function handleDecodedBarcode(rawCode) {
+    function handleDecodedBarcode(rawCode, formatLabel = "") {
       const clean = normalizeScannedId(rawCode);
       if (!clean) return;
 
@@ -2239,12 +2246,13 @@
       }
       scannerState.lastScanText = clean;
       scannerState.lastScanTime = now;
+      scannerState.recentReads = [];
 
       playScanBeep();
       flashReticleLocked();
 
       const pill = document.getElementById("last-scan-pill");
-      document.getElementById("last-scan-value").textContent = clean;
+      document.getElementById("last-scan-value").textContent = formatLabel ? `${clean} (${formatLabel})` : clean;
       pill.classList.remove("hidden");
       pill.classList.add("flex");
 
@@ -2252,13 +2260,80 @@
       lookupStudentById(clean);
     }
 
+    function recordCandidateScan(rawCode, formatLabel = "") {
+      const clean = normalizeScannedId(rawCode);
+      if (!clean) return;
+
+      const now = Date.now();
+      // Ignore stray 1-3 character noise fragments unless it's an exact registered student ID
+      const exactMatch = state.students.some(s => String(s.studentId).toLowerCase() === clean.toLowerCase());
+      if (clean.length < 4 && !exactMatch) return;
+
+      // Keep only reads from the last 1000ms for multi-frame consensus
+      scannerState.recentReads = scannerState.recentReads.filter(r => now - r.time < 1000);
+      scannerState.recentReads.push({ code: clean, format: formatLabel, time: now });
+
+      const matchCount = scannerState.recentReads.filter(r => r.code === clean).length;
+      // Exact roster matches or checksummed Code 128 confirm in 2 reads; unknown/other formats require 3 matching reads
+      const isCode128 = normalizeText(formatLabel).includes("128");
+      const requiredReads = exactMatch ? 2 : (isCode128 ? 2 : 3);
+
+      if (matchCount >= requiredReads) {
+        handleDecodedBarcode(clean, formatLabel);
+      }
+    }
+
     async function detectNativeBarcodeSupport() {
       if (!("BarcodeDetector" in window)) return false;
       try {
         const formats = await window.BarcodeDetector.getSupportedFormats();
-        return formats.some(f => ["code_128", "code_39", "codabar", "itf", "ean_13", "upc_a"].includes(f));
+        return formats.some(f => ["code_128", "code_39"].includes(f));
       } catch (_) {
         return false;
+      }
+    }
+
+    function configureActiveDecoder() {
+      scannerState.recentReads = [];
+      scannerState.detector = null;
+      scannerState.zxingReader = null;
+
+      if (scannerState.engine === "native" && "BarcodeDetector" in window) {
+        const formatMap = {
+          standard: ["code_128", "code_39"],
+          code128: ["code_128"],
+          code39: ["code_39"],
+          all: ["code_128", "code_39", "codabar", "itf", "ean_13", "upc_a", "qr_code"]
+        };
+        try {
+          scannerState.detector = new window.BarcodeDetector({
+            formats: formatMap[scannerState.formatMode] || formatMap.standard
+          });
+        } catch (_) {
+          scannerState.detector = new window.BarcodeDetector({ formats: ["code_128", "code_39"] });
+        }
+      } else if (typeof window.ZXing !== "undefined") {
+        const { MultiFormatReader, DecodeHintType, BarcodeFormat } = window.ZXing;
+        const zxingFormatMap = {
+          standard: [BarcodeFormat.CODE_128, BarcodeFormat.CODE_39],
+          code128: [BarcodeFormat.CODE_128],
+          code39: [BarcodeFormat.CODE_39],
+          all: [
+            BarcodeFormat.CODE_128,
+            BarcodeFormat.CODE_39,
+            BarcodeFormat.CODABAR,
+            BarcodeFormat.ITF,
+            BarcodeFormat.EAN_13,
+            BarcodeFormat.UPC_A,
+            BarcodeFormat.QR_CODE
+          ]
+        };
+        const hints = new Map();
+        hints.set(DecodeHintType.POSSIBLE_FORMATS, zxingFormatMap[scannerState.formatMode] || zxingFormatMap.standard);
+        hints.set(DecodeHintType.TRY_HARDER, true);
+        const reader = new MultiFormatReader();
+        reader.setHints(hints);
+        scannerState.zxingReader = reader;
       }
     }
 
@@ -2309,11 +2384,11 @@
         torchBtn.classList.add("hidden");
       }
 
-      // Zoom (default ~1.6x for small 1D badges if supported)
+      // Zoom (default ~1.3x for crisp focus on narrow 1D badges if supported)
       if (caps.zoom) {
         const minZ = caps.zoom.min || 1;
         const maxZ = Math.min(caps.zoom.max || 3, 4);
-        const defaultZ = Math.min(maxZ, Math.max(minZ, 1.6));
+        const defaultZ = Math.min(maxZ, Math.max(minZ, 1.3));
         zoomSlider.min = String(minZ);
         zoomSlider.max = String(maxZ);
         zoomSlider.step = String(caps.zoom.step || 0.1);
@@ -2323,6 +2398,11 @@
         track.applyConstraints({ advanced: [{ zoom: defaultZ }] }).catch(() => {});
       } else {
         zoomWrap.classList.add("hidden");
+      }
+
+      // Request continuous autofocus when supported by the camera
+      if (caps.focusMode && Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+        track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
       }
     }
 
@@ -2343,7 +2423,13 @@
       if (preferredEngine) {
         scannerState.engine = preferredEngine;
       } else {
-        scannerState.engine = scannerState.nativeSupported ? "native" : "quagga";
+        scannerState.engine = scannerState.nativeSupported ? "native" : "zxing";
+      }
+
+      if (scannerState.engine === "zxing" && typeof window.ZXing === "undefined") {
+        errMsg.textContent = "ZXing barcode library failed to load. Check your internet connection or use USB Scanner / Name Search.";
+        errBox.classList.remove("hidden");
+        return;
       }
 
       document.getElementById("camera-placeholder").classList.add("hidden");
@@ -2353,15 +2439,11 @@
       document.getElementById("camera-controls-bar").classList.remove("hidden");
 
       document.getElementById("scanner-engine-badge").textContent =
-        scannerState.engine === "native" ? "Native 1D Engine" : "Quagga2 1D Engine";
+        scannerState.engine === "native" ? "Native 1D Engine" : "ZXing 1D Precision";
       document.getElementById("switch-engine-btn").classList.toggle("hidden", !scannerState.nativeSupported);
 
       try {
-        if (scannerState.engine === "native") {
-          await startNativeBarcodeEngine();
-        } else {
-          await startQuaggaEngine();
-        }
+        await startUnifiedScanLoop();
         scannerState.running = true;
         await populateCameraList();
       } catch (err) {
@@ -2372,10 +2454,8 @@
       }
     }
 
-    async function startNativeBarcodeEngine() {
+    async function startUnifiedScanLoop() {
       const video = document.getElementById("scanner-video");
-      const quaggaTarget = document.getElementById("quagga-target");
-      quaggaTarget.classList.add("hidden");
       video.classList.remove("hidden");
 
       const videoConstraints = {
@@ -2396,33 +2476,56 @@
         applyCameraCapabilities(track);
       }
 
-      scannerState.detector = new window.BarcodeDetector({
-        formats: ["code_128", "code_39", "codabar", "itf", "ean_13", "upc_a", "qr_code"]
-      });
+      configureActiveDecoder();
 
       const cropCanvas = document.getElementById("scanner-crop-canvas");
-      const cropCtx = cropCanvas.getContext("2d");
+      const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
+      scannerState.frameCounter = 0;
 
       const scanLoop = async (ts) => {
         if (!scannerState.stream) return;
-        if (ts - scannerState.lastFrameTime >= 110 && video.readyState >= 2) {
+        const intervalMs = scannerState.engine === "native" ? 95 : 130;
+        if (ts - scannerState.lastFrameTime >= intervalMs && video.readyState >= 2) {
           scannerState.lastFrameTime = ts;
+          scannerState.frameCounter++;
           try {
             const vw = video.videoWidth;
             const vh = video.videoHeight;
             if (vw > 0 && vh > 0) {
-              // Crop center horizontal 1D band for fast, crisp linear barcode reads
-              const cw = Math.floor(vw * 0.88);
-              const ch = Math.floor(vh * 0.44);
+              // Crop wide horizontal 1D targeting band with generous quiet-zone margin
+              const cw = Math.floor(vw * 0.90);
+              const ch = Math.floor(vh * 0.42);
               const sx = Math.floor((vw - cw) / 2);
               const sy = Math.floor((vh - ch) / 2);
               cropCanvas.width = cw;
               cropCanvas.height = ch;
-              cropCtx.drawImage(video, sx, sy, cw, ch, 0, 0, cw, ch);
 
-              const results = await scannerState.detector.detect(cropCanvas);
-              if (results && results.length > 0 && results[0].rawValue) {
-                handleDecodedBarcode(results[0].rawValue);
+              // Alternate natural frame and high-contrast grayscale frame to beat glossy badge glare
+              cropCtx.filter = scannerState.frameCounter % 2 === 0 ? "grayscale(100%) contrast(155%)" : "none";
+              cropCtx.drawImage(video, sx, sy, cw, ch, 0, 0, cw, ch);
+              cropCtx.filter = "none";
+
+              if (scannerState.engine === "native" && scannerState.detector) {
+                const results = await scannerState.detector.detect(cropCanvas);
+                if (results && results.length > 0 && results[0].rawValue) {
+                  recordCandidateScan(results[0].rawValue, results[0].format || "");
+                }
+              } else if (scannerState.zxingReader && typeof window.ZXing !== "undefined") {
+                const { HTMLCanvasElementLuminanceSource, BinaryBitmap, HybridBinarizer, GlobalHistogramBinarizer, BarcodeFormat } = window.ZXing;
+                const source = new HTMLCanvasElementLuminanceSource(cropCanvas);
+                let result = null;
+                try {
+                  result = scannerState.zxingReader.decode(new BinaryBitmap(new HybridBinarizer(source)));
+                } catch (_) {
+                  try {
+                    result = scannerState.zxingReader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)));
+                  } catch (_) {}
+                }
+                if (result && typeof result.getText === "function") {
+                  const fmtIdx = typeof result.getBarcodeFormat === "function" ? result.getBarcodeFormat() : -1;
+                  const fmtName = BarcodeFormat[fmtIdx] || "";
+                  recordCandidateScan(result.getText(), fmtName);
+                }
               }
             }
           } catch (_) {}
@@ -2432,75 +2535,9 @@
       scannerState.rafId = requestAnimationFrame(scanLoop);
     }
 
-    function startQuaggaEngine() {
-      return new Promise((resolve, reject) => {
-        if (typeof window.Quagga === "undefined") {
-          return reject(new Error("Quagga2 barcode library failed to load."));
-        }
-        const video = document.getElementById("scanner-video");
-        const quaggaTarget = document.getElementById("quagga-target");
-        video.classList.add("hidden");
-        quaggaTarget.classList.remove("hidden");
-        quaggaTarget.innerHTML = "";
-
-        const constraints = {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          facingMode: scannerState.selectedDeviceId ? undefined : "environment",
-          deviceId: scannerState.selectedDeviceId ? { exact: scannerState.selectedDeviceId } : undefined
-        };
-
-        window.Quagga.init(
-          {
-            inputStream: {
-              name: "Live",
-              type: "LiveStream",
-              target: quaggaTarget,
-              constraints,
-              area: { top: "28%", right: "6%", left: "6%", bottom: "28%" }
-            },
-            locator: {
-              patchSize: "medium",
-              halfSample: false
-            },
-            numOfWorkers: Math.min(4, navigator.hardwareConcurrency || 2),
-            frequency: 10,
-            decoder: {
-              readers: ["code_128_reader", "code_39_reader", "codabar_reader", "i2of5_reader", "ean_reader"]
-            },
-            locate: true
-          },
-          err => {
-            if (err) return reject(err);
-            window.Quagga.start();
-            const track = window.Quagga.CameraAccess?.getActiveTrack?.();
-            if (track) {
-              scannerState.selectedDeviceId = track.getSettings()?.deviceId || scannerState.selectedDeviceId;
-              applyCameraCapabilities(track);
-            }
-
-            scannerState.quaggaDetectedHandler = result => {
-              const code = result?.codeResult?.code;
-              if (!code) return;
-              // Require 2 matching reads within 700ms to prevent false 1D reads
-              const now = Date.now();
-              if (code === scannerState.pendingQuaggaCode && now - scannerState.pendingQuaggaTime < 700) {
-                scannerState.pendingQuaggaCode = "";
-                handleDecodedBarcode(code);
-              } else {
-                scannerState.pendingQuaggaCode = code;
-                scannerState.pendingQuaggaTime = now;
-              }
-            };
-            window.Quagga.onDetected(scannerState.quaggaDetectedHandler);
-            resolve();
-          }
-        );
-      });
-    }
-
     async function stopCameraScanner() {
       scannerState.running = false;
+      scannerState.recentReads = [];
       if (scannerState.rafId) {
         cancelAnimationFrame(scannerState.rafId);
         scannerState.rafId = null;
@@ -2509,22 +2546,14 @@
         scannerState.stream.getTracks().forEach(t => t.stop());
         scannerState.stream = null;
       }
-      if (typeof window.Quagga !== "undefined") {
-        try {
-          if (scannerState.quaggaDetectedHandler) {
-            window.Quagga.offDetected(scannerState.quaggaDetectedHandler);
-            scannerState.quaggaDetectedHandler = null;
-          }
-          window.Quagga.stop();
-        } catch (_) {}
-      }
       scannerState.activeTrack = null;
+      scannerState.detector = null;
+      scannerState.zxingReader = null;
       scannerState.torchOn = false;
 
       const video = document.getElementById("scanner-video");
       video.srcObject = null;
       video.classList.add("hidden");
-      document.getElementById("quagga-target").classList.add("hidden");
       document.getElementById("scanner-overlay").classList.add("hidden");
       document.getElementById("camera-placeholder").classList.remove("hidden");
       document.getElementById("start-camera-btn").classList.remove("hidden");
@@ -5666,8 +5695,15 @@
       document.getElementById("start-camera-btn").addEventListener("click", () => startCameraScanner());
       document.getElementById("stop-camera-btn").addEventListener("click", () => stopCameraScanner());
       document.getElementById("switch-engine-btn").addEventListener("click", () => {
-        const next = scannerState.engine === "native" ? "quagga" : "native";
-        startCameraScanner(next);
+        const next = scannerState.engine === "native" ? "zxing" : "native";
+        scannerState.engine = next;
+        document.getElementById("scanner-engine-badge").textContent =
+          next === "native" ? "Native 1D Engine" : "ZXing 1D Precision";
+        configureActiveDecoder();
+      });
+      document.getElementById("scanner-format-select").addEventListener("change", e => {
+        scannerState.formatMode = e.target.value;
+        configureActiveDecoder();
       });
       document.getElementById("camera-select").addEventListener("change", e => {
         scannerState.selectedDeviceId = e.target.value;
