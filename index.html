@@ -159,6 +159,10 @@
           <i data-lucide="shield" class="w-4 h-4"></i>
           Houses
         </button>
+        <button data-tab="admin" type="button" class="nav-tab-btn px-3 py-2 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-200 hover:text-white hover:bg-white/10">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          Admin
+        </button>
       </nav>
 
       <!-- TV Mode & Google Auth Controls -->
@@ -799,25 +803,339 @@
 
       <div id="house-settings-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
     </section>
+
+    <!-- ==================== TAB 5: ADMINISTRATOR DASHBOARD ==================== -->
+    <section id="view-admin" class="tab-view hidden space-y-6 fade-in">
+      <!-- Admin PIN Lock Gate (Shown when an Admin PIN is configured & locked) -->
+      <div id="admin-pin-gate" class="hidden max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-8 text-center space-y-5 my-8">
+        <div class="w-16 h-16 rounded-2xl bg-[#12234B] text-[#00A8C6] flex items-center justify-center mx-auto shadow-md">
+          <i data-lucide="lock" class="w-8 h-8"></i>
+        </div>
+        <div>
+          <h2 class="text-xl font-black text-[#12234B]">Administrator Dashboard Locked</h2>
+          <p class="text-xs text-slate-500 mt-1">Enter your campus Admin PIN to view staff analytics, adjust points, or reset school-year data.</p>
+        </div>
+        <form id="admin-pin-unlock-form" class="space-y-3">
+          <input id="admin-pin-unlock-input" type="password" inputmode="numeric" autocomplete="off" required placeholder="Enter Admin PIN" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-lg font-extrabold tracking-[0.3em] focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none" />
+          <p id="admin-pin-error" class="hidden text-xs font-bold text-[#C42126]">Incorrect PIN. Please try again.</p>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white font-extrabold text-sm shadow-sm transition-all active:scale-95">
+            Unlock Admin Dashboard
+          </button>
+        </form>
+      </div>
+
+      <!-- Main Admin Dashboard Content -->
+      <div id="admin-dashboard-content" class="space-y-6">
+        <!-- Admin Header Bar -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 border-l-4 border-l-[#12234B]">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-[#12234B] text-[#00A8C6]">Admin Console</span>
+              <span id="admin-history-status" class="text-[11px] font-semibold text-slate-400">Loading full history...</span>
+            </div>
+            <h2 class="text-2xl font-black tracking-tight text-[#12234B] mt-1">Administrator Dashboard</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Track staff point awards, view every student's points, make adjustments, and manage school-year resets.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="admin-date-range" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:border-[#00A8C6]">
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="week">Last 7 Days</option>
+              <option value="month">Last 30 Days</option>
+            </select>
+            <button id="admin-refresh-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              Refresh Data
+            </button>
+            <button id="admin-pin-settings-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-xs font-bold shadow-sm transition-colors">
+              <i data-lucide="key-round" class="w-3.5 h-3.5 text-[#F5B700]"></i>
+              <span id="admin-pin-btn-label">Set Admin PIN</span>
+            </button>
+            <button id="admin-lock-now-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+              Lock
+            </button>
+          </div>
+        </div>
+
+        <!-- Admin KPI Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Net Points Awarded</p>
+            <p id="admin-kpi-points" class="text-2xl sm:text-3xl font-black text-[#12234B] mt-1 tabular-nums">0</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Within selected range</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Award Events</p>
+            <p id="admin-kpi-awards" class="text-2xl sm:text-3xl font-black text-[#00A8C6] mt-1 tabular-nums">0</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Logged scans &amp; adjustments</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Staff</p>
+            <p id="admin-kpi-teachers" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1 tabular-nums">0</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Teachers awarding points</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Students Awarded</p>
+            <p id="admin-kpi-students" class="text-2xl sm:text-3xl font-black text-[#C42126] mt-1 tabular-nums">0</p>
+            <p id="admin-kpi-students-sub" class="text-[11px] text-slate-500 mt-0.5">of 0 total students</p>
+          </div>
+        </div>
+
+        <!-- Admin Sub-Navigation -->
+        <div class="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+          <button type="button" data-admin-subtab="teachers" class="admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-[#12234B] text-white shadow-sm transition-all">
+            <i data-lucide="award" class="w-4 h-4"></i>
+            Teacher Activity
+          </button>
+          <button type="button" data-admin-subtab="students" class="admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100 transition-all">
+            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            Student Points
+          </button>
+          <button type="button" data-admin-subtab="adjust" class="admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100 transition-all">
+            <i data-lucide="sliders" class="w-4 h-4"></i>
+            Adjust Points &amp; Log
+          </button>
+          <button type="button" data-admin-subtab="reset" class="admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-rose-700 hover:bg-rose-50 transition-all">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            New School Year
+          </button>
+        </div>
+
+        <!-- SUB-TAB 1: TEACHER ACTIVITY -->
+        <div id="admin-panel-teachers" class="admin-panel bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="admin-teacher-search" type="text" placeholder="Search teacher name or email..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#00A8C6] outline-none text-sm" />
+            </div>
+            <button id="export-teachers-csv-btn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00A8C6]/10 hover:bg-[#00A8C6]/20 text-[#007a91] text-xs font-bold transition-colors">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Export Teacher CSV
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                  <th class="py-3 px-4">Rank</th>
+                  <th class="py-3 px-4">Teacher / Staff</th>
+                  <th class="py-3 px-4 text-right">Awards Given</th>
+                  <th class="py-3 px-4 text-right">Total Points</th>
+                  <th class="py-3 px-4 text-right">Avg / Award</th>
+                  <th class="py-3 px-4 text-right">Last Active</th>
+                </tr>
+              </thead>
+              <tbody id="admin-teachers-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 2: STUDENT POINTS STANDINGS -->
+        <div id="admin-panel-students" class="admin-panel hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 bg-slate-50 border-b border-slate-100 flex flex-col lg:flex-row gap-3 justify-between">
+            <div class="flex flex-col sm:flex-row gap-2.5 flex-1">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="admin-student-search" type="text" placeholder="Search student name, ID, or section..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#00A8C6] outline-none text-sm" />
+              </div>
+              <select id="admin-student-section-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 outline-none focus:border-[#00A8C6]">
+                <option value="all">All Sections</option>
+              </select>
+              <select id="admin-student-house-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 outline-none focus:border-[#00A8C6]">
+                <option value="all">All Houses</option>
+              </select>
+              <select id="admin-student-sort" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 outline-none focus:border-[#00A8C6]">
+                <option value="points-desc">Points: High to Low</option>
+                <option value="points-asc">Points: Low to High</option>
+                <option value="name-asc">Name: A to Z</option>
+              </select>
+            </div>
+            <button id="export-students-points-csv-btn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00A8C6]/10 hover:bg-[#00A8C6]/20 text-[#007a91] text-xs font-bold transition-colors shrink-0">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Export Student Points CSV
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                  <th class="py-3 px-4">Student ID</th>
+                  <th class="py-3 px-4">Student Name</th>
+                  <th class="py-3 px-4">Section</th>
+                  <th class="py-3 px-4">House</th>
+                  <th class="py-3 px-4 text-right">Awards</th>
+                  <th class="py-3 px-4 text-right">Points Earned</th>
+                  <th class="py-3 px-4 text-right">Adjust</th>
+                </tr>
+              </thead>
+              <tbody id="admin-students-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 3: ADJUST POINTS & AUDIT LOG -->
+        <div id="admin-panel-adjust" class="admin-panel hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Direct House Point Adjustment Card -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-[#12234B]/10 text-[#12234B] flex items-center justify-center">
+                  <i data-lucide="sliders" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Direct House Point Adjustment</h3>
+                  <p class="text-xs text-slate-500">Add or subtract points for a house (logged in audit history)</p>
+                </div>
+              </div>
+
+              <form id="admin-house-adjust-form" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">House</label>
+                  <select id="admin-adjust-house-select" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold outline-none focus:border-[#00A8C6]"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Points Delta (+ to add, - to deduct)</label>
+                  <input id="admin-adjust-house-delta" type="number" required placeholder="e.g. 25 or -10" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:border-[#00A8C6]" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Reason / Note</label>
+                  <input id="admin-adjust-house-note" type="text" required placeholder="e.g. Pep Rally Winner or Duplicate Scan Correction" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#00A8C6]" />
+                </div>
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm transition-all active:scale-95">
+                  Apply House Adjustment
+                </button>
+              </form>
+
+              <div class="pt-4 border-t border-slate-100 space-y-2">
+                <p class="text-xs font-bold text-slate-700">Database Integrity Tool</p>
+                <p class="text-[11px] text-slate-500">Recalculates every house's total points directly from the complete award log so totals always match 100%.</p>
+                <button id="admin-recalc-totals-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                  <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+                  Recalculate All House Totals
+                </button>
+              </div>
+            </div>
+
+            <!-- Point Awards Audit Log (Void / Undo Mistaken Awards) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="p-4 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Point Awards Audit Log</h3>
+                  <p class="text-[11px] text-slate-500">Voiding an entry automatically reverses those points from the house total.</p>
+                </div>
+                <div class="relative sm:w-56">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                  <input id="admin-log-search" type="text" placeholder="Filter log..." class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-[#00A8C6]" />
+                </div>
+              </div>
+              <div class="max-h-[520px] overflow-y-auto custom-scroll">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50 sticky top-0">
+                      <th class="py-2.5 px-3">Date</th>
+                      <th class="py-2.5 px-3">Student / House</th>
+                      <th class="py-2.5 px-3">Teacher &amp; Reason</th>
+                      <th class="py-2.5 px-3 text-right">Pts</th>
+                      <th class="py-2.5 px-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-audit-log-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 4: NEW SCHOOL YEAR & DATA RESET (DANGER ZONE) -->
+        <div id="admin-panel-reset" class="admin-panel hidden space-y-5">
+          <!-- Step 1: Backup Export -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-base font-extrabold text-[#12234B]">Step 1: Archive Last Year's Data (Recommended)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Download CSV backups of all point awards and student standings before wiping anything.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button id="admin-export-full-awards-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-xs font-bold shadow-sm transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-[#00A8C6]"></i>
+                Export Full Awards Log
+              </button>
+              <button id="admin-export-roster-backup-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                Export Student Roster
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Safeguarded Wipe Actions -->
+          <div class="bg-rose-50/70 rounded-2xl border-2 border-rose-200 p-5 sm:p-6 space-y-4">
+            <div class="flex items-center gap-2.5 text-rose-900">
+              <i data-lucide="alert-triangle" class="w-5 h-5 text-[#C42126]"></i>
+              <div>
+                <h3 class="text-base font-black">Step 2: New School Year Reset Tools</h3>
+                <p class="text-xs text-rose-800">All actions below permanently delete selected Firestore records. Your 8 Houses, uploaded House Logos, and Campus Logo are always preserved.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="bg-white rounded-2xl border border-rose-200 p-4 flex flex-col justify-between gap-4">
+                <div>
+                  <h4 class="text-sm font-extrabold text-slate-900">Reset All Points to Zero</h4>
+                  <p class="text-xs text-slate-500 mt-1">Deletes all point award logs and resets every house's total points to <strong>0</strong>. Keeps all students, houses, and logos intact.</p>
+                </div>
+                <button id="wipe-points-only-btn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  Reset Points Only
+                </button>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-rose-200 p-4 flex flex-col justify-between gap-4">
+                <div>
+                  <h4 class="text-sm font-extrabold text-slate-900">Clear Student Roster</h4>
+                  <p class="text-xs text-slate-500 mt-1">Deletes all student records so you can bulk-import a brand-new CSV roster for the incoming school year.</p>
+                </div>
+                <button id="wipe-students-only-btn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  Clear All Students
+                </button>
+              </div>
+
+              <div class="bg-white rounded-2xl border-2 border-[#C42126] p-4 flex flex-col justify-between gap-4">
+                <div>
+                  <h4 class="text-sm font-extrabold text-[#C42126]">Full New School Year Wipe</h4>
+                  <p class="text-xs text-slate-500 mt-1">Clears <strong>all students</strong>, clears <strong>all point awards</strong>, and resets all houses to <strong>0 points</strong>. Keeps your 8 houses and uploaded logos.</p>
+                </div>
+                <button id="wipe-full-year-btn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-[#C42126] hover:bg-[#a61b20] text-white text-xs font-extrabold shadow-sm transition-colors">
+                  Wipe for New School Year
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- ==================== MOBILE BOTTOM NAVIGATION (4 TABS) ==================== -->
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (5 TABS) ==================== -->
   <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 flex items-center justify-around shadow-lg">
-    <button data-tab="scan" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[#C42126] font-bold text-[11px]">
+    <button data-tab="scan" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[#C42126] font-bold text-[11px]">
       <i data-lucide="scan-barcode" class="w-5 h-5"></i>
       <span>Scan</span>
     </button>
-    <button data-tab="leaderboard" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]">
+    <button data-tab="leaderboard" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]">
       <i data-lucide="trophy" class="w-5 h-5"></i>
       <span>Standings</span>
     </button>
-    <button data-tab="students" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]">
+    <button data-tab="students" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]">
       <i data-lucide="users" class="w-5 h-5"></i>
       <span>Students</span>
     </button>
-    <button data-tab="houses" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]">
+    <button data-tab="houses" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]">
       <i data-lucide="shield" class="w-5 h-5"></i>
       <span>Houses</span>
+    </button>
+    <button data-tab="admin" type="button" class="mobile-tab-btn flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 font-semibold text-[11px]">
+      <i data-lucide="shield-check" class="w-5 h-5"></i>
+      <span>Admin</span>
     </button>
   </nav>
 
@@ -870,101 +1188,11 @@
     </div>
   </div>
 
-  <!-- ==================== CINEMATIC FLYING COATL HOUSE SORTING WHEEL MODAL ==================== -->
-  <div id="wheel-modal" class="hidden fixed inset-0 z-[60] bg-[#060c1d]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div id="wheel-modal-card" class="bg-[#0e1b3a] text-white rounded-3xl shadow-2xl border border-white/15 max-w-2xl w-full overflow-hidden pop-in my-auto">
-      <!-- Modal Header -->
-      <div class="px-5 py-3.5 bg-[#12234B] border-b border-white/10 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-[#C42126] flex items-center justify-center shadow-md shrink-0">
-            <i data-lucide="sparkles" class="w-5 h-5 text-[#F5B700]"></i>
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-sm sm:text-base font-black tracking-tight text-white truncate">Coatl House Sorting Ceremony</h3>
-            <p id="wheel-student-subtitle" class="text-[11px] font-semibold text-[#00A8C6] truncate">Ready to discover your house!</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="wheel-sound-toggle-btn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors" title="Toggle Sound Effects">
-            <i data-lucide="volume-2" class="w-4 h-4 text-[#00A8C6]"></i>
-            <span id="wheel-sound-label" class="hidden sm:inline">Sound On</span>
-          </button>
-          <button type="button" id="close-wheel-modal-btn" class="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors" title="Close">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-      </div>
-
-      <!-- Cinematic Canvas Stage -->
-      <div id="wheel-stage-wrapper" class="relative w-full aspect-[4/3] sm:aspect-[16/11] max-h-[470px] flex items-center justify-center overflow-hidden select-none">
-        <canvas id="coatl-wheel-canvas" class="w-full h-full block"></canvas>
-
-        <!-- Heroic House Reveal Overlay (Shown in Stage 4) -->
-        <div id="wheel-reveal-overlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-5 text-center pointer-events-none">
-          <div id="wheel-reveal-card" class="pointer-events-auto bg-[#0b152e]/85 backdrop-blur-md border-2 rounded-3xl px-6 py-5 sm:px-8 sm:py-6 shadow-2xl max-w-sm w-full pop-in">
-            <p class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#F5B700] mb-2">Welcome to</p>
-            <div id="wheel-reveal-crest" class="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-2xl bg-white/10 border border-white/25 flex items-center justify-center p-2.5 mb-3 shadow-inner"></div>
-            <h2 id="wheel-reveal-name" class="text-3xl sm:text-4xl font-black tracking-tight text-white">House Name</h2>
-            <p id="wheel-reveal-motto" class="text-xs sm:text-sm font-bold text-slate-200 mt-1"></p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Action Bar -->
-      <div class="px-5 py-4 bg-[#12234B] border-t border-white/10 space-y-3">
-        <!-- Spin / Confirm Buttons -->
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          <button type="button" id="wheel-spin-btn" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#C42126] via-[#d92b30] to-[#a61b20] hover:brightness-110 text-white font-black text-base shadow-lg shadow-rose-950/50 transition-all active:scale-95 flex items-center justify-center gap-2">
-            <i data-lucide="play" class="w-5 h-5 fill-current"></i>
-            <span>Spin the Wheel!</span>
-          </button>
-
-          <button type="button" id="wheel-confirm-btn" class="hidden flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            <span>Confirm &amp; Assign House</span>
-          </button>
-
-          <button type="button" id="wheel-spin-again-btn" class="hidden px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/15 transition-all active:scale-95 flex items-center justify-center gap-1.5">
-            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            <span>Spin Again</span>
-          </button>
-        </div>
-
-        <!-- Discreet Collapsible Staff Balance Controls -->
-        <details class="group pt-1 border-t border-white/10">
-          <summary class="list-none cursor-pointer flex items-center justify-between text-[11px] font-bold text-slate-400 hover:text-slate-200 transition-colors py-1">
-            <span class="flex items-center gap-1.5">
-              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-[#00A8C6]"></i>
-              Staff: Balance Counts &amp; Mode
-            </span>
-            <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform group-open:rotate-180"></i>
-          </summary>
-
-          <div class="mt-2.5 p-3 rounded-xl bg-black/25 border border-white/10 space-y-2.5 text-xs">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-slate-300">Balancing Mode:</span>
-              <div class="inline-flex rounded-lg bg-white/10 p-0.5">
-                <button type="button" data-balance-mode="campus" class="wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00A8C6] text-white transition-all">
-                  Campus-Wide Balance
-                </button>
-                <button type="button" data-balance-mode="section" class="wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition-all">
-                  Section-First Balance
-                </button>
-              </div>
-            </div>
-            <p id="wheel-balance-summary" class="text-[11px] text-slate-400"></p>
-            <div id="wheel-balance-counts-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
-          </div>
-        </details>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== ADD / EDIT HOUSE MODAL ==================== -->
   <div id="house-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden pop-in">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h3 id="house-modal-title" class="text-lg font-extrabold text-[#12234B]">Add House</h3>
+        <h3 id="house-modal-title" class="text-lg font-extrabold text-[#12234B]">Add Custom House</h3>
         <button type="button" id="close-house-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -973,20 +1201,20 @@
         <input type="hidden" id="modal-house-id" />
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House Name</label>
-          <input id="modal-house-name" type="text" required placeholder="e.g. Rêveur" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
+          <input id="modal-house-name" type="text" required placeholder="e.g. Altruismo" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House Motto / Meaning</label>
-          <input id="modal-house-motto" type="text" placeholder="e.g. House of Dreamers" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold" />
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Motto / Meaning</label>
+          <input id="modal-house-motto" type="text" placeholder="e.g. House of Givers" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Fallback Emoji</label>
-            <input id="modal-house-icon" type="text" maxlength="4" required value="💙" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] outline-none text-xl text-center" />
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Fallback Icon (Emoji)</label>
+            <input id="modal-house-icon" type="text" maxlength="4" value="🏫" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] outline-none text-center text-xl" />
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Theme Color</label>
-            <input id="modal-house-color" type="color" value="#2563eb" class="w-full h-11 rounded-xl border border-slate-300 cursor-pointer p-1 bg-white" />
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House Color</label>
+            <input id="modal-house-color" type="color" value="#2563eb" class="w-full h-11 p-1 rounded-xl border border-slate-300 bg-white cursor-pointer" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -994,6 +1222,158 @@
           <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm">Save House</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== FLYING COATL HOUSE SORTING WHEEL MODAL ==================== -->
+  <div id="wheel-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div id="wheel-modal-card" class="bg-[#0b152c] border border-white/15 rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[94vh] pop-in text-white">
+      <!-- Header -->
+      <div class="px-5 py-3.5 bg-[#12234B] border-b border-white/10 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-[#F5B700]"></i>
+            Coatl House Sorting Ceremony
+          </h3>
+          <p id="wheel-student-subtitle" class="text-xs font-semibold text-[#00A8C6] truncate">Ready to discover your house!</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="wheel-sound-toggle-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-100 transition-colors">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5 text-[#00A8C6]"></i>
+            <span id="wheel-sound-label">Sound On</span>
+          </button>
+          <button type="button" id="close-wheel-modal-btn" class="p-1.5 rounded-xl bg-white/10 hover:bg-[#C42126] text-white transition-colors" title="Close">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Stage -->
+      <div id="wheel-stage-wrapper" class="relative w-full h-[320px] sm:h-[410px] overflow-hidden select-none">
+        <canvas id="coatl-wheel-canvas" class="w-full h-full block"></canvas>
+
+        <!-- Heroic House Reveal Overlay -->
+        <div id="wheel-reveal-overlay" class="hidden absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-none">
+          <div id="wheel-reveal-card" class="pointer-events-auto bg-[#0b152c]/90 backdrop-blur-md border-4 rounded-3xl px-7 py-6 text-center max-w-sm w-full space-y-3 pop-in">
+            <p class="text-[11px] font-black uppercase tracking-[0.22em] text-[#F5B700]">Welcome to Your House!</p>
+            <div id="wheel-reveal-crest" class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto p-2 shadow-inner"></div>
+            <div>
+              <h4 id="wheel-reveal-name" class="text-2xl sm:text-3xl font-black tracking-tight text-white">House Name</h4>
+              <p id="wheel-reveal-motto" class="text-xs sm:text-sm font-semibold text-slate-300 mt-0.5"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="px-5 py-4 bg-[#0f1d3a] border-t border-white/10 flex flex-wrap items-center justify-center gap-3">
+        <button type="button" id="wheel-spin-btn" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-[#C42126] via-[#dc2626] to-[#f97316] hover:brightness-110 text-white font-black text-sm sm:text-base shadow-lg shadow-rose-900/40 transition-all active:scale-95 flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-5 h-5 text-[#F5B700]"></i>
+          Spin the House Wheel!
+        </button>
+        <button type="button" id="wheel-confirm-btn" class="hidden px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg transition-all active:scale-95 flex items-center gap-2">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          Confirm &amp; Assign House
+        </button>
+        <button type="button" id="wheel-spin-again-btn" class="hidden px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition-all active:scale-95 flex items-center gap-2">
+          <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+          Spin Again
+        </button>
+      </div>
+
+      <!-- Discreet Collapsible Staff Balance Controls -->
+      <details class="px-5 py-2.5 bg-[#081024] border-t border-white/10 text-xs">
+        <summary class="cursor-pointer font-bold text-slate-400 hover:text-slate-200 select-none flex items-center justify-between">
+          <span>Staff: Balance Counts &amp; Mode</span>
+          <span class="text-[10px] uppercase tracking-wider text-[#00A8C6]">Hidden from students</span>
+        </summary>
+        <div class="pt-3 pb-1 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-1 bg-white/5 p-1 rounded-lg border border-white/10">
+              <button type="button" data-balance-mode="campus" class="wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00A8C6] text-white transition-all">Campus-Wide Balance</button>
+              <button type="button" data-balance-mode="section" class="wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition-all">Section-First Balance</button>
+            </div>
+            <p id="wheel-balance-summary" class="text-[11px] text-slate-400"></p>
+          </div>
+          <div id="wheel-balance-counts-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ==================== ADJUST STUDENT POINTS MODAL ==================== -->
+  <div id="adjust-student-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden pop-in">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-[#12234B]">Adjust Student Points</h3>
+          <p id="adjust-student-subtitle" class="text-xs text-slate-500">Student Name</p>
+        </div>
+        <button type="button" id="close-adjust-student-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="adjust-student-form" class="p-6 space-y-4">
+        <input type="hidden" id="adjust-student-id" />
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Points Delta (+ to add, - to subtract)</label>
+          <input id="adjust-student-delta" type="number" required placeholder="e.g. 10 or -5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] outline-none text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Reason / Audit Note</label>
+          <input id="adjust-student-note" type="text" required placeholder="e.g. Corrected accidental double scan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] outline-none text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancel-adjust-student-modal-btn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm">Apply Adjustment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN PIN SETTINGS MODAL ==================== -->
+  <div id="admin-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden pop-in">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#12234B]">Admin Dashboard PIN</h3>
+        <button type="button" id="close-admin-pin-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="admin-pin-settings-form" class="p-6 space-y-4">
+        <p class="text-xs text-slate-500">Set a 4–8 digit PIN to protect the Admin Dashboard from accidental edits by staff. Leave blank and click Save to remove the PIN.</p>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">New Admin PIN</label>
+          <input id="admin-new-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="e.g. 2026" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] outline-none text-center text-base font-extrabold tracking-[0.25em]" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancel-admin-pin-modal-btn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-xs font-bold shadow-sm">Save PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TYPED DANGER CONFIRMATION MODAL ==================== -->
+  <div id="danger-confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 pop-in border-t-4 border-t-[#C42126]">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 text-[#C42126] flex items-center justify-center shrink-0">
+          <i data-lucide="alert-octagon" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="danger-modal-title" class="text-lg font-black text-slate-900">Confirm Data Wipe</h3>
+          <p id="danger-modal-msg" class="text-xs text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Type <code class="px-1.5 py-0.5 rounded bg-rose-100 text-[#C42126] font-mono">RESET</code> below to confirm:</label>
+        <input id="danger-confirm-input" type="text" autocomplete="off" placeholder="Type RESET" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#C42126] outline-none text-sm font-mono font-bold uppercase" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="danger-cancel-btn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">Cancel</button>
+        <button type="button" id="danger-ok-btn" disabled class="px-4 py-2 rounded-xl bg-[#C42126] hover:bg-[#a61b20] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm">Permanently Wipe</button>
+      </div>
     </div>
   </div>
 
@@ -1037,6 +1417,7 @@
       addDoc,
       updateDoc,
       deleteDoc,
+      getDocs,
       onSnapshot,
       query,
       orderBy,
@@ -1114,7 +1495,21 @@
       rosterHouseFilter: "all",
       nameSearchMatches: [],
       nameSearchActiveIndex: -1,
-      confirmCallback: null
+      confirmCallback: null,
+      // Administrator Dashboard State
+      adminPin: "",
+      adminUnlocked: false,
+      adminSubTab: "teachers",
+      adminDateRange: "all",
+      adminAllAwards: [],
+      adminAwardsLoaded: false,
+      adminTeacherSearch: "",
+      adminStudentSearch: "",
+      adminStudentSection: "all",
+      adminStudentHouse: "all",
+      adminStudentSort: "points-desc",
+      adminLogSearch: "",
+      dangerConfirmCallback: null
     };
 
     // Dual-Engine 1D Barcode Scanner State
@@ -1461,6 +1856,17 @@
         err => console.warn("Branding listener error:", err)
       );
 
+      // 1b. Admin Dashboard Settings (Optional PIN)
+      onSnapshot(
+        doc(db, "settings", "admin"),
+        snap => {
+          state.adminPin = snap.exists() ? String(snap.data().pin || "").trim() : "";
+          if (!state.adminPin) state.adminUnlocked = true;
+          updateAdminLockUI();
+        },
+        err => console.warn("Admin settings listener error:", err)
+      );
+
       // 2. Houses Collection
       onSnapshot(
         collection(db, "houses"),
@@ -1480,6 +1886,9 @@
           }
           if (wheelState.open) {
             renderWheelBalanceInfo();
+          }
+          if (state.activeTab === "admin") {
+            renderAdminDashboard();
           }
         },
         err => {
@@ -1504,6 +1913,9 @@
           if (wheelState.open) {
             renderWheelBalanceInfo();
           }
+          if (state.activeTab === "admin") {
+            renderAdminDashboard();
+          }
         },
         err => showStatusErrorBanner("Could not sync students", err)
       );
@@ -1515,6 +1927,13 @@
         snap => {
           state.pointAwards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           renderPointsFeed();
+          if (state.activeTab === "admin" && state.adminAwardsLoaded) {
+            // Merge latest live awards into adminAllAwards so live scans appear immediately
+            const map = new Map(state.adminAllAwards.map(a => [a.id, a]));
+            state.pointAwards.forEach(a => map.set(a.id, a));
+            state.adminAllAwards = Array.from(map.values());
+            renderAdminDashboard();
+          }
         },
         err => showStatusErrorBanner("Could not sync recent point awards", err)
       );
@@ -1545,6 +1964,14 @@
 
       if (tabName !== "scan" && scannerState.running) {
         stopCameraScanner();
+      }
+      if (tabName === "admin") {
+        updateAdminLockUI();
+        if (!state.adminAwardsLoaded) {
+          loadAllAwardsForAdmin();
+        } else {
+          renderAdminDashboard();
+        }
       }
       lucide.createIcons();
     }
@@ -2445,7 +2872,9 @@
         { id: "qr-student-house", includeAll: false },
         { id: "modal-student-house", includeAll: false },
         { id: "roster-house-filter", includeAll: true },
-        { id: "feed-house-filter-select", includeAll: true }
+        { id: "feed-house-filter-select", includeAll: true },
+        { id: "admin-student-house-filter", includeAll: true },
+        { id: "admin-adjust-house-select", includeAll: false }
       ];
 
       selects.forEach(({ id, includeAll }) => {
@@ -2470,20 +2899,22 @@
     }
 
     function populateSectionFilter() {
-      const el = document.getElementById("roster-section-filter");
-      if (!el) return;
-      const prev = el.value;
       const sections = [...new Set(state.students.map(s => (s.section || "").trim()).filter(Boolean))].sort();
-      el.innerHTML = '<option value="all">All Sections</option>';
-      sections.forEach(sec => {
-        const opt = document.createElement("option");
-        opt.value = sec;
-        opt.textContent = sec;
-        el.appendChild(opt);
+      ["roster-section-filter", "admin-student-section-filter"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = '<option value="all">All Sections</option>';
+        sections.forEach(sec => {
+          const opt = document.createElement("option");
+          opt.value = sec;
+          opt.textContent = sec;
+          el.appendChild(opt);
+        });
+        if (prev && Array.from(el.options).some(o => o.value === prev)) {
+          el.value = prev;
+        }
       });
-      if (prev && Array.from(el.options).some(o => o.value === prev)) {
-        el.value = prev;
-      }
     }
 
     function renderLeaderboard() {
@@ -2765,6 +3196,558 @@
         grid.appendChild(card);
       });
       lucide.createIcons();
+    }
+
+    // ==================== ADMINISTRATOR DASHBOARD ====================
+    function updateAdminLockUI() {
+      const gate = document.getElementById("admin-pin-gate");
+      const content = document.getElementById("admin-dashboard-content");
+      const pinBtnLabel = document.getElementById("admin-pin-btn-label");
+      const lockNowBtn = document.getElementById("admin-lock-now-btn");
+      if (!gate || !content) return;
+
+      const isLocked = Boolean(state.adminPin && !state.adminUnlocked);
+      gate.classList.toggle("hidden", !isLocked);
+      content.classList.toggle("hidden", isLocked);
+      pinBtnLabel.textContent = state.adminPin ? "Change Admin PIN" : "Set Admin PIN";
+      lockNowBtn.classList.toggle("hidden", !state.adminPin || isLocked);
+    }
+
+    function switchAdminSubTab(subTab) {
+      state.adminSubTab = subTab;
+      document.querySelectorAll(".admin-panel").forEach(p => p.classList.add("hidden"));
+      const target = document.getElementById(`admin-panel-${subTab}`);
+      if (target) target.classList.remove("hidden");
+
+      document.querySelectorAll(".admin-subtab-btn").forEach(btn => {
+        const active = btn.dataset.adminSubtab === subTab;
+        if (btn.dataset.adminSubtab === "reset") {
+          btn.className = active
+            ? "admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-[#C42126] text-white shadow-sm transition-all"
+            : "admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-rose-700 hover:bg-rose-50 transition-all";
+        } else {
+          btn.className = active
+            ? "admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-[#12234B] text-white shadow-sm transition-all"
+            : "admin-subtab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100 transition-all";
+        }
+      });
+      lucide.createIcons();
+    }
+
+    async function loadAllAwardsForAdmin() {
+      const statusEl = document.getElementById("admin-history-status");
+      if (statusEl) statusEl.textContent = "Loading full history...";
+      try {
+        const snap = await getDocs(collection(db, "pointAwards"));
+        state.adminAllAwards = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => getAwardTimestampMs(b.createdAt) - getAwardTimestampMs(a.createdAt));
+        state.adminAwardsLoaded = true;
+        if (statusEl) {
+          statusEl.textContent = `${state.adminAllAwards.length.toLocaleString()} total record${state.adminAllAwards.length === 1 ? "" : "s"} loaded`;
+        }
+        renderAdminDashboard();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = "Failed to load history";
+        showStatusErrorBanner("Could not load full point history", err);
+      }
+    }
+
+    function getAwardTimestampMs(ts) {
+      if (!ts) return 0;
+      if (typeof ts.toDate === "function") return ts.toDate().getTime();
+      const d = new Date(ts);
+      return Number.isNaN(d.getTime()) ? 0 : d.getTime();
+    }
+
+    function getFilteredAdminAwards() {
+      const source = state.adminAwardsLoaded ? state.adminAllAwards : state.pointAwards;
+      const now = Date.now();
+      let cutoff = 0;
+      if (state.adminDateRange === "today") {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        cutoff = d.getTime();
+      } else if (state.adminDateRange === "week") {
+        cutoff = now - 7 * 24 * 60 * 60 * 1000;
+      } else if (state.adminDateRange === "month") {
+        cutoff = now - 30 * 24 * 60 * 60 * 1000;
+      }
+      const list = cutoff > 0 ? source.filter(a => getAwardTimestampMs(a.createdAt) >= cutoff) : source;
+      return [...list].sort((a, b) => getAwardTimestampMs(b.createdAt) - getAwardTimestampMs(a.createdAt));
+    }
+
+    function renderAdminDashboard() {
+      const awards = getFilteredAdminAwards();
+
+      // KPI Summary
+      const netPoints = awards.reduce((sum, a) => sum + (Number(a.points) || 0), 0);
+      const uniqueTeachers = new Set(awards.map(a => normalizeText(a.teacherEmail || a.teacherName || "unknown")).filter(Boolean));
+      const uniqueStudents = new Set(awards.map(a => String(a.studentId || "").trim()).filter(Boolean));
+
+      document.getElementById("admin-kpi-points").textContent = netPoints.toLocaleString();
+      document.getElementById("admin-kpi-awards").textContent = awards.length.toLocaleString();
+      document.getElementById("admin-kpi-teachers").textContent = uniqueTeachers.size.toLocaleString();
+      document.getElementById("admin-kpi-students").textContent = uniqueStudents.size.toLocaleString();
+      document.getElementById("admin-kpi-students-sub").textContent = `of ${state.students.length.toLocaleString()} registered students`;
+
+      renderAdminTeachersTable(awards);
+      renderAdminStudentsTable(awards);
+      renderAdminAuditLogTable(awards);
+      lucide.createIcons();
+    }
+
+    function renderAdminTeachersTable(awards) {
+      const tbody = document.getElementById("admin-teachers-tbody");
+      const q = normalizeText(state.adminTeacherSearch);
+      const map = new Map();
+
+      awards.forEach(a => {
+        const key = normalizeText(a.teacherEmail || a.teacherName || "Unknown Staff");
+        const existing = map.get(key) || {
+          name: a.teacherName || a.teacherEmail || "Unknown Staff",
+          email: a.teacherEmail || "",
+          awardCount: 0,
+          totalPoints: 0,
+          lastActiveMs: 0
+        };
+        existing.awardCount += 1;
+        existing.totalPoints += Number(a.points) || 0;
+        const ms = getAwardTimestampMs(a.createdAt);
+        if (ms > existing.lastActiveMs) existing.lastActiveMs = ms;
+        if (!existing.name && a.teacherName) existing.name = a.teacherName;
+        if (!existing.email && a.teacherEmail) existing.email = a.teacherEmail;
+        map.set(key, existing);
+      });
+
+      const rows = Array.from(map.values())
+        .filter(r => !q || normalizeText(r.name).includes(q) || normalizeText(r.email).includes(q))
+        .sort((a, b) => b.totalPoints - a.totalPoints || b.awardCount - a.awardCount);
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-slate-400">No teacher activity found for this period.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows
+        .map((r, idx) => {
+          const avg = r.awardCount > 0 ? (r.totalPoints / r.awardCount).toFixed(1) : "0.0";
+          const rankLabel = idx === 0 ? "🥇 #1" : idx === 1 ? "🥈 #2" : idx === 2 ? "🥉 #3" : `#${idx + 1}`;
+          return `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="py-3 px-4 font-extrabold text-slate-500 whitespace-nowrap">${rankLabel}</td>
+              <td class="py-3 px-4">
+                <p class="font-bold text-slate-900">${escapeHtml(r.name)}</p>
+                ${r.email ? `<p class="text-[11px] text-slate-400">${escapeHtml(r.email)}</p>` : ""}
+              </td>
+              <td class="py-3 px-4 text-right font-bold text-slate-700 tabular-nums">${r.awardCount.toLocaleString()}</td>
+              <td class="py-3 px-4 text-right font-black text-[#12234B] tabular-nums">${r.totalPoints.toLocaleString()}</td>
+              <td class="py-3 px-4 text-right text-slate-500 font-semibold tabular-nums">${avg}</td>
+              <td class="py-3 px-4 text-right text-xs text-slate-500 whitespace-nowrap">${r.lastActiveMs ? escapeHtml(formatRelativeTime(r.lastActiveMs)) : "—"}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderAdminStudentsTable(awards) {
+      const tbody = document.getElementById("admin-students-tbody");
+      const q = normalizeText(state.adminStudentSearch);
+
+      // Aggregate points & award count per studentId
+      const statsMap = new Map();
+      awards.forEach(a => {
+        const sid = String(a.studentId || "").trim();
+        if (!sid) return;
+        const curr = statsMap.get(sid) || { points: 0, count: 0 };
+        curr.points += Number(a.points) || 0;
+        curr.count += 1;
+        statsMap.set(sid, curr);
+      });
+
+      const rows = state.students
+        .map(s => {
+          const st = statsMap.get(String(s.studentId)) || { points: 0, count: 0 };
+          return { student: s, points: st.points, count: st.count };
+        })
+        .filter(({ student }) => {
+          if (state.adminStudentSection !== "all" && (student.section || "") !== state.adminStudentSection) return false;
+          if (state.adminStudentHouse !== "all" && student.houseId !== state.adminStudentHouse) return false;
+          if (!q) return true;
+          return (
+            normalizeText(student.studentId).includes(q) ||
+            normalizeText(student.firstName).includes(q) ||
+            normalizeText(student.lastName).includes(q) ||
+            normalizeText(getStudentFullName(student)).includes(q) ||
+            normalizeText(student.section).includes(q)
+          );
+        })
+        .sort((a, b) => {
+          if (state.adminStudentSort === "points-asc") return a.points - b.points || getStudentFullName(a.student).localeCompare(getStudentFullName(b.student));
+          if (state.adminStudentSort === "name-asc") return (a.student.lastName || "").localeCompare(b.student.lastName || "") || (a.student.firstName || "").localeCompare(b.student.firstName || "");
+          return b.points - a.points || (a.student.lastName || "").localeCompare(b.student.lastName || "");
+        });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-xs text-slate-400">No students match your filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = "";
+      rows.forEach(({ student, points, count }) => {
+        const house = getHouseById(student.houseId);
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50/80 transition-colors";
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-mono text-xs font-bold text-slate-600">${escapeHtml(student.studentId)}</td>
+          <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(getStudentFullName(student))}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">${escapeHtml(student.section || "—")}</span></td>
+          <td class="py-3 px-4">
+            ${house ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold text-white" style="background:${escapeHtml(house.color)}">${escapeHtml(house.name)}</span>` : '<span class="text-xs text-slate-400">Unassigned</span>'}
+          </td>
+          <td class="py-3 px-4 text-right font-semibold text-slate-600 tabular-nums">${count.toLocaleString()}</td>
+          <td class="py-3 px-4 text-right font-black tabular-nums ${points < 0 ? "text-[#C42126]" : "text-[#12234B]"}">${points.toLocaleString()}</td>
+          <td class="py-3 px-4 text-right">
+            <button type="button" class="open-adjust-student-btn px-2.5 py-1 rounded-lg bg-[#12234B]/10 hover:bg-[#12234B] text-[#12234B] hover:text-white text-xs font-bold transition-colors">
+              Adjust
+            </button>
+          </td>
+        `;
+        tr.querySelector(".open-adjust-student-btn").addEventListener("click", () => openAdjustStudentModal(student));
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAdminAuditLogTable(awards) {
+      const tbody = document.getElementById("admin-audit-log-tbody");
+      const q = normalizeText(state.adminLogSearch);
+
+      const filtered = awards
+        .filter(a => {
+          if (!q) return true;
+          return (
+            normalizeText(a.studentName).includes(q) ||
+            normalizeText(a.studentId).includes(q) ||
+            normalizeText(a.houseName).includes(q) ||
+            normalizeText(a.teacherName).includes(q) ||
+            normalizeText(a.reason).includes(q) ||
+            normalizeText(a.note).includes(q)
+          );
+        })
+        .slice(0, 150);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">No award entries found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = "";
+      filtered.forEach(award => {
+        const house = getHouseById(award.houseId);
+        const pts = Number(award.points) || 0;
+        const ms = getAwardTimestampMs(award.createdAt);
+        const dateStr = ms ? new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Just now";
+
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50/80 transition-colors";
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(dateStr)}</td>
+          <td class="py-2.5 px-3">
+            <p class="font-bold text-slate-900">${escapeHtml(award.studentName || "House Adjustment")}</p>
+            <p class="text-[11px] font-bold" style="color:${escapeHtml(house?.color || award.houseColor || "#12234B")}">${escapeHtml(house?.name || award.houseName || "House")}</p>
+          </td>
+          <td class="py-2.5 px-3">
+            <p class="font-semibold text-slate-800">${escapeHtml(award.teacherName || "Staff")}</p>
+            <p class="text-[11px] text-slate-500">${escapeHtml(award.reason || "")}${award.note ? ` — ${escapeHtml(award.note)}` : ""}</p>
+          </td>
+          <td class="py-2.5 px-3 text-right font-black tabular-nums ${pts < 0 ? "text-[#C42126]" : "text-emerald-600"}">${pts > 0 ? `+${pts}` : pts}</td>
+          <td class="py-2.5 px-3 text-right">
+            <button type="button" class="void-award-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] transition-colors">
+              Void
+            </button>
+          </td>
+        `;
+        tr.querySelector(".void-award-btn").addEventListener("click", () => handleVoidAward(award));
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openAdjustStudentModal(student) {
+      if (!requireSignedInStaff("adjust student points")) return;
+      document.getElementById("adjust-student-id").value = student.studentId;
+      document.getElementById("adjust-student-subtitle").textContent = `${getStudentFullName(student)} (ID: ${student.studentId})`;
+      document.getElementById("adjust-student-delta").value = "";
+      document.getElementById("adjust-student-note").value = "";
+      document.getElementById("adjust-student-modal").classList.remove("hidden");
+    }
+
+    function closeAdjustStudentModal() {
+      document.getElementById("adjust-student-modal").classList.add("hidden");
+    }
+
+    async function handleAdjustStudentSubmit(e) {
+      e.preventDefault();
+      if (!requireSignedInStaff("adjust student points")) return;
+
+      const studentId = document.getElementById("adjust-student-id").value.trim();
+      const delta = parseInt(document.getElementById("adjust-student-delta").value, 10);
+      const note = document.getElementById("adjust-student-note").value.trim();
+      const student = state.students.find(s => s.studentId === studentId);
+
+      if (!student || !delta || delta === 0) {
+        showToast("Enter a non-zero point adjustment (e.g. 10 or -5).", "warning");
+        return;
+      }
+      const house = getHouseById(student.houseId);
+      if (!house) {
+        showToast("This student is not assigned to a house.", "error");
+        return;
+      }
+
+      try {
+        const batch = writeBatch(db);
+        const houseRef = doc(db, "houses", house.id);
+        const awardRef = doc(collection(db, "pointAwards"));
+        batch.update(houseRef, { totalPoints: increment(delta) });
+        batch.set(awardRef, {
+          studentId: student.studentId,
+          studentName: getStudentFullName(student),
+          section: student.section || "",
+          houseId: house.id,
+          houseName: house.name,
+          houseColor: house.color,
+          points: delta,
+          reason: "Admin Adjustment",
+          note,
+          teacherName: state.user.displayName || state.user.email || "Admin",
+          teacherEmail: state.user.email || "",
+          createdAt: serverTimestamp()
+        });
+        await batch.commit();
+        showToast(`Adjusted ${getStudentFullName(student)} by ${delta > 0 ? `+${delta}` : delta} pts.`, "success");
+        closeAdjustStudentModal();
+        loadAllAwardsForAdmin();
+      } catch (err) {
+        showStatusErrorBanner("Could not adjust student points", err);
+      }
+    }
+
+    async function handleHouseAdjustSubmit(e) {
+      e.preventDefault();
+      if (!requireSignedInStaff("adjust house points")) return;
+
+      const houseId = document.getElementById("admin-adjust-house-select").value;
+      const delta = parseInt(document.getElementById("admin-adjust-house-delta").value, 10);
+      const note = document.getElementById("admin-adjust-house-note").value.trim();
+      const house = getHouseById(houseId);
+
+      if (!house || !delta || delta === 0) {
+        showToast("Select a house and enter a non-zero point value.", "warning");
+        return;
+      }
+
+      try {
+        const batch = writeBatch(db);
+        const houseRef = doc(db, "houses", house.id);
+        const awardRef = doc(collection(db, "pointAwards"));
+        batch.update(houseRef, { totalPoints: increment(delta) });
+        batch.set(awardRef, {
+          studentId: "",
+          studentName: `House Adjustment (${house.name})`,
+          section: "",
+          houseId: house.id,
+          houseName: house.name,
+          houseColor: house.color,
+          points: delta,
+          reason: "Admin House Adjustment",
+          note,
+          teacherName: state.user.displayName || state.user.email || "Admin",
+          teacherEmail: state.user.email || "",
+          createdAt: serverTimestamp()
+        });
+        await batch.commit();
+        document.getElementById("admin-adjust-house-delta").value = "";
+        document.getElementById("admin-adjust-house-note").value = "";
+        showToast(`Adjusted ${house.name} by ${delta > 0 ? `+${delta}` : delta} pts.`, "success");
+        loadAllAwardsForAdmin();
+      } catch (err) {
+        showStatusErrorBanner("Could not adjust house points", err);
+      }
+    }
+
+    function handleVoidAward(award) {
+      if (!requireSignedInStaff("void point awards")) return;
+      const pts = Number(award.points) || 0;
+      openConfirmModal(
+        "Void Point Award",
+        `Remove this ${pts > 0 ? `+${pts}` : pts} pt entry for ${award.studentName || award.houseName} and reverse those points from ${award.houseName || "the house"}?`,
+        async () => {
+          try {
+            const batch = writeBatch(db);
+            batch.delete(doc(db, "pointAwards", award.id));
+            if (award.houseId && getHouseById(award.houseId) && pts !== 0) {
+              batch.update(doc(db, "houses", award.houseId), { totalPoints: increment(-pts) });
+            }
+            await batch.commit();
+            state.adminAllAwards = state.adminAllAwards.filter(a => a.id !== award.id);
+            renderAdminDashboard();
+            showToast("Award voided and house total updated.", "info");
+          } catch (err) {
+            showStatusErrorBanner("Could not void award", err);
+          }
+        }
+      );
+    }
+
+    async function handleRecalculateHouseTotals() {
+      if (!requireSignedInStaff("recalculate house totals")) return;
+      try {
+        const snap = await getDocs(collection(db, "pointAwards"));
+        const totals = new Map();
+        state.houses.forEach(h => totals.set(h.id, 0));
+        snap.docs.forEach(d => {
+          const data = d.data();
+          if (data.houseId && totals.has(data.houseId)) {
+            totals.set(data.houseId, totals.get(data.houseId) + (Number(data.points) || 0));
+          }
+        });
+
+        const batch = writeBatch(db);
+        state.houses.forEach(h => {
+          batch.update(doc(db, "houses", h.id), { totalPoints: totals.get(h.id) || 0 });
+        });
+        await batch.commit();
+        showToast("All house totals recalculated from full award log!", "success");
+        loadAllAwardsForAdmin();
+      } catch (err) {
+        showStatusErrorBanner("Could not recalculate totals", err);
+      }
+    }
+
+    // CSV Export Helpers
+    function csvCell(val) {
+      const s = String(val ?? "");
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function downloadCsvFile(filename, rows) {
+      const csvText = rows.map(r => r.map(csvCell).join(",")).join("\n");
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportTeacherActivityCsv() {
+      const awards = getFilteredAdminAwards();
+      const map = new Map();
+      awards.forEach(a => {
+        const key = normalizeText(a.teacherEmail || a.teacherName || "Unknown Staff");
+        const curr = map.get(key) || { name: a.teacherName || "", email: a.teacherEmail || "", count: 0, points: 0 };
+        curr.count += 1;
+        curr.points += Number(a.points) || 0;
+        map.set(key, curr);
+      });
+      const rows = [["TeacherName", "TeacherEmail", "AwardsGiven", "TotalPoints"]];
+      Array.from(map.values())
+        .sort((a, b) => b.points - a.points)
+        .forEach(r => rows.push([r.name, r.email, r.count, r.points]));
+      downloadCsvFile(`coatl_teacher_activity_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      showToast("Exported Teacher Activity CSV.", "success");
+    }
+
+    function exportStudentPointsCsv() {
+      const awards = getFilteredAdminAwards();
+      const statsMap = new Map();
+      awards.forEach(a => {
+        const sid = String(a.studentId || "").trim();
+        if (!sid) return;
+        const curr = statsMap.get(sid) || { points: 0, count: 0 };
+        curr.points += Number(a.points) || 0;
+        curr.count += 1;
+        statsMap.set(sid, curr);
+      });
+      const rows = [["StudentID", "LastName", "FirstName", "Section", "House", "AwardsCount", "PointsEarned"]];
+      state.students.forEach(s => {
+        const house = getHouseById(s.houseId);
+        const st = statsMap.get(String(s.studentId)) || { points: 0, count: 0 };
+        rows.push([s.studentId, s.lastName || "", s.firstName || "", s.section || "", house?.name || "", st.count, st.points]);
+      });
+      downloadCsvFile(`coatl_student_points_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      showToast("Exported Student Points CSV.", "success");
+    }
+
+    async function exportFullAwardsBackupCsv() {
+      if (!state.adminAwardsLoaded) await loadAllAwardsForAdmin();
+      const rows = [["Date", "StudentID", "StudentName", "Section", "House", "Points", "Reason", "Note", "TeacherName", "TeacherEmail"]];
+      state.adminAllAwards.forEach(a => {
+        const ms = getAwardTimestampMs(a.createdAt);
+        rows.push([
+          ms ? new Date(ms).toISOString() : "",
+          a.studentId || "",
+          a.studentName || "",
+          a.section || "",
+          a.houseName || "",
+          a.points || 0,
+          a.reason || "",
+          a.note || "",
+          a.teacherName || "",
+          a.teacherEmail || ""
+        ]);
+      });
+      downloadCsvFile(`coatl_full_awards_backup_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      showToast("Downloaded Full Awards Backup CSV.", "success");
+    }
+
+    function exportRosterBackupCsv() {
+      const rows = [["StudentID", "LastName", "FirstName", "Section", "House"]];
+      state.students.forEach(s => {
+        const house = getHouseById(s.houseId);
+        rows.push([s.studentId, s.lastName || "", s.firstName || "", s.section || "", house?.name || ""]);
+      });
+      downloadCsvFile(`coatl_roster_backup_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      showToast("Downloaded Student Roster Backup CSV.", "success");
+    }
+
+    // Safeguarded New School Year Reset Helpers
+    function openDangerConfirmModal(title, message, onConfirm) {
+      if (!requireSignedInStaff("reset school-year data")) return;
+      document.getElementById("danger-modal-title").textContent = title;
+      document.getElementById("danger-modal-msg").textContent = message;
+      const input = document.getElementById("danger-confirm-input");
+      const okBtn = document.getElementById("danger-ok-btn");
+      input.value = "";
+      okBtn.disabled = true;
+      state.dangerConfirmCallback = onConfirm;
+      document.getElementById("danger-confirm-modal").classList.remove("hidden");
+      input.focus();
+    }
+
+    function closeDangerConfirmModal() {
+      state.dangerConfirmCallback = null;
+      document.getElementById("danger-confirm-modal").classList.add("hidden");
+    }
+
+    async function deleteCollectionInBatches(collectionName) {
+      const snap = await getDocs(collection(db, collectionName));
+      const docs = snap.docs;
+      for (let i = 0; i < docs.length; i += 450) {
+        const batch = writeBatch(db);
+        docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      }
+      return docs.length;
+    }
+
+    async function resetAllHouseTotalsToZero() {
+      const batch = writeBatch(db);
+      state.houses.forEach(h => batch.update(doc(db, "houses", h.id), { totalPoints: 0 }));
+      await batch.commit();
     }
 
     // ==================== CINEMATIC FLYING COATL HOUSE SORTING WHEEL ====================
@@ -4838,6 +5821,161 @@
         const cb = state.confirmCallback;
         closeConfirmModal();
         if (typeof cb === "function") await cb();
+      });
+
+      // Administrator Dashboard Controls
+      document.getElementById("admin-pin-unlock-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const entered = document.getElementById("admin-pin-unlock-input").value.trim();
+        const errEl = document.getElementById("admin-pin-error");
+        if (entered === state.adminPin) {
+          state.adminUnlocked = true;
+          errEl.classList.add("hidden");
+          document.getElementById("admin-pin-unlock-input").value = "";
+          updateAdminLockUI();
+          if (!state.adminAwardsLoaded) loadAllAwardsForAdmin();
+        } else {
+          errEl.classList.remove("hidden");
+        }
+      });
+
+      document.getElementById("admin-lock-now-btn").addEventListener("click", () => {
+        state.adminUnlocked = false;
+        updateAdminLockUI();
+      });
+
+      document.getElementById("admin-pin-settings-btn").addEventListener("click", () => {
+        if (!requireSignedInStaff("manage the Admin PIN")) return;
+        document.getElementById("admin-new-pin-input").value = state.adminPin || "";
+        document.getElementById("admin-pin-modal").classList.remove("hidden");
+      });
+      document.getElementById("close-admin-pin-modal-btn").addEventListener("click", () => {
+        document.getElementById("admin-pin-modal").classList.add("hidden");
+      });
+      document.getElementById("cancel-admin-pin-modal-btn").addEventListener("click", () => {
+        document.getElementById("admin-pin-modal").classList.add("hidden");
+      });
+      document.getElementById("admin-pin-settings-form").addEventListener("submit", async e => {
+        e.preventDefault();
+        if (!requireSignedInStaff("save the Admin PIN")) return;
+        const newPin = document.getElementById("admin-new-pin-input").value.trim();
+        try {
+          await setDoc(doc(db, "settings", "admin"), { pin: newPin, updatedAt: serverTimestamp() }, { merge: true });
+          state.adminUnlocked = true;
+          document.getElementById("admin-pin-modal").classList.add("hidden");
+          showToast(newPin ? "Admin PIN saved!" : "Admin PIN removed.", "success");
+        } catch (err) {
+          showStatusErrorBanner("Could not save Admin PIN", err);
+        }
+      });
+
+      document.querySelectorAll(".admin-subtab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchAdminSubTab(btn.dataset.adminSubtab));
+      });
+      document.getElementById("admin-date-range").addEventListener("change", e => {
+        state.adminDateRange = e.target.value;
+        renderAdminDashboard();
+      });
+      document.getElementById("admin-refresh-btn").addEventListener("click", loadAllAwardsForAdmin);
+
+      document.getElementById("admin-teacher-search").addEventListener("input", e => {
+        state.adminTeacherSearch = e.target.value;
+        renderAdminDashboard();
+      });
+      document.getElementById("admin-student-search").addEventListener("input", e => {
+        state.adminStudentSearch = e.target.value;
+        renderAdminDashboard();
+      });
+      document.getElementById("admin-student-section-filter").addEventListener("change", e => {
+        state.adminStudentSection = e.target.value;
+        renderAdminDashboard();
+      });
+      document.getElementById("admin-student-house-filter").addEventListener("change", e => {
+        state.adminStudentHouse = e.target.value;
+        renderAdminDashboard();
+      });
+      document.getElementById("admin-student-sort").addEventListener("change", e => {
+        state.adminStudentSort = e.target.value;
+        renderAdminDashboard();
+      });
+      document.getElementById("admin-log-search").addEventListener("input", e => {
+        state.adminLogSearch = e.target.value;
+        renderAdminDashboard();
+      });
+
+      document.getElementById("export-teachers-csv-btn").addEventListener("click", exportTeacherActivityCsv);
+      document.getElementById("export-students-points-csv-btn").addEventListener("click", exportStudentPointsCsv);
+      document.getElementById("admin-export-full-awards-btn").addEventListener("click", exportFullAwardsBackupCsv);
+      document.getElementById("admin-export-roster-backup-btn").addEventListener("click", exportRosterBackupCsv);
+
+      document.getElementById("admin-house-adjust-form").addEventListener("submit", handleHouseAdjustSubmit);
+      document.getElementById("admin-recalc-totals-btn").addEventListener("click", handleRecalculateHouseTotals);
+
+      document.getElementById("close-adjust-student-modal-btn").addEventListener("click", closeAdjustStudentModal);
+      document.getElementById("cancel-adjust-student-modal-btn").addEventListener("click", closeAdjustStudentModal);
+      document.getElementById("adjust-student-form").addEventListener("submit", handleAdjustStudentSubmit);
+
+      // Danger Confirm Modal & Reset Buttons
+      document.getElementById("danger-confirm-input").addEventListener("input", e => {
+        document.getElementById("danger-ok-btn").disabled = e.target.value.trim().toUpperCase() !== "RESET";
+      });
+      document.getElementById("danger-cancel-btn").addEventListener("click", closeDangerConfirmModal);
+      document.getElementById("danger-ok-btn").addEventListener("click", async () => {
+        const cb = state.dangerConfirmCallback;
+        closeDangerConfirmModal();
+        if (typeof cb === "function") await cb();
+      });
+
+      document.getElementById("wipe-points-only-btn").addEventListener("click", () => {
+        openDangerConfirmModal(
+          "Reset All Points to Zero",
+          "This will permanently delete all point award logs and reset every house's total points to 0. All students, houses, and logos will remain intact.",
+          async () => {
+            try {
+              const count = await deleteCollectionInBatches("pointAwards");
+              await resetAllHouseTotalsToZero();
+              state.adminAllAwards = [];
+              renderAdminDashboard();
+              showToast(`Reset complete! Deleted ${count} point award record(s) and zeroed all houses.`, "success");
+            } catch (err) {
+              showStatusErrorBanner("Reset failed", err);
+            }
+          }
+        );
+      });
+
+      document.getElementById("wipe-students-only-btn").addEventListener("click", () => {
+        openDangerConfirmModal(
+          "Clear Entire Student Roster",
+          "This will permanently delete all registered students from Firestore so you can import a new roster for the incoming school year.",
+          async () => {
+            try {
+              const count = await deleteCollectionInBatches("students");
+              showToast(`Cleared ${count} student record(s).`, "success");
+            } catch (err) {
+              showStatusErrorBanner("Could not clear students", err);
+            }
+          }
+        );
+      });
+
+      document.getElementById("wipe-full-year-btn").addEventListener("click", () => {
+        openDangerConfirmModal(
+          "Full New School Year Wipe",
+          "This will permanently delete ALL students and ALL point award logs, and reset all 8 houses to 0 points. Your 8 houses, uploaded house logos, and campus logo will be preserved.",
+          async () => {
+            try {
+              const awardsCount = await deleteCollectionInBatches("pointAwards");
+              const studentsCount = await deleteCollectionInBatches("students");
+              await resetAllHouseTotalsToZero();
+              state.adminAllAwards = [];
+              renderAdminDashboard();
+              showToast(`New School Year reset complete! Cleared ${studentsCount} students and ${awardsCount} point awards.`, "success");
+            } catch (err) {
+              showStatusErrorBanner("Full reset failed", err);
+            }
+          }
+        );
       });
     }
 
