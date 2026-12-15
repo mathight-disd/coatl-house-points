@@ -22,6 +22,7 @@
       --coatl-navy: #12234B;
       --coatl-red: #C42126;
       --coatl-teal: #00A8C6;
+      --coatl-gold: #F5B700;
     }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -41,6 +42,15 @@
     @keyframes popIn {
       0% { opacity: 0; transform: scale(0.95); }
       100% { opacity: 1; transform: scale(1); }
+    }
+    .wheel-shake {
+      animation: wheelShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    @keyframes wheelShake {
+      10%, 90% { transform: translate3d(-3px, -2px, 0); }
+      20%, 80% { transform: translate3d(5px, 3px, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 2px, 0); }
+      40%, 60% { transform: translate3d(6px, -3px, 0); }
     }
     #scanner-viewport {
       position: relative;
@@ -101,6 +111,9 @@
       background: radial-gradient(circle at top left, #1c356d 0%, #12234B 48%, #081024 100%);
       color: #f8fafc;
       overflow-x: hidden;
+    }
+    #wheel-stage-wrapper {
+      background: radial-gradient(circle at center, #1c356d 0%, #12234B 55%, #070e20 100%);
     }
   </style>
 </head>
@@ -351,11 +364,8 @@
 
             <!-- Wide Horizontal 1D Camera Viewport -->
             <div id="scanner-viewport" class="flex flex-col items-center justify-center border border-slate-200">
-              <!-- Native Video Element -->
               <video id="scanner-video" autoplay playsinline muted class="hidden"></video>
-              <!-- Quagga2 Mount Container -->
               <div id="quagga-target" class="hidden absolute inset-0 w-full h-full"></div>
-              <!-- Offscreen Cropped Canvas for Native 1D Engine -->
               <canvas id="scanner-crop-canvas" class="hidden"></canvas>
 
               <!-- 1D Horizontal Targeting Reticle Overlay -->
@@ -398,19 +408,17 @@
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <!-- Camera Selector -->
                 <div id="camera-select-wrap" class="hidden">
                   <label for="camera-select" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Camera Lens</label>
                   <select id="camera-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-[#00A8C6]"></select>
                 </div>
 
-                <!-- Zoom Slider -->
                 <div id="camera-zoom-wrap" class="hidden">
                   <div class="flex items-center justify-between mb-1">
                     <label for="camera-zoom-slider" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Zoom</label>
-                    <span id="camera-zoom-value" class="text-[10px] font-extrabold text-[#12234B]">1.5x</span>
+                    <span id="camera-zoom-value" class="text-[10px] font-extrabold text-[#12234B]">1.6x</span>
                   </div>
-                  <input id="camera-zoom-slider" type="range" min="1" max="3" step="0.1" value="1.5" class="w-full accent-[#00A8C6] cursor-pointer" />
+                  <input id="camera-zoom-slider" type="range" min="1" max="3" step="0.1" value="1.6" class="w-full accent-[#00A8C6] cursor-pointer" />
                 </div>
               </div>
             </div>
@@ -491,7 +499,13 @@
               </div>
 
               <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Assign to House</label>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Assign to House</label>
+                  <button type="button" id="qr-spin-wheel-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#12234B] to-[#007a91] hover:from-[#1c356d] hover:to-[#00A8C6] text-white text-[11px] font-extrabold shadow-sm transition-all active:scale-95">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#F5B700]"></i>
+                    Spin House Wheel
+                  </button>
+                </div>
                 <select id="qr-student-house" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold bg-white"></select>
               </div>
 
@@ -612,12 +626,10 @@
 
       <!-- Leaderboard + Live Feed Grid -->
       <div id="leaderboard-layout-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Ranked House Cards -->
         <div id="leaderboard-col" class="lg:col-span-8">
           <div id="house-leaderboard-list" class="space-y-3.5"></div>
         </div>
 
-        <!-- Live Chronological Feed -->
         <div id="feed-card" class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col max-h-[720px]">
           <div id="feed-header" class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
             <div class="flex items-center justify-between gap-2">
@@ -831,7 +843,13 @@
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">House</label>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">House</label>
+            <button type="button" id="modal-spin-wheel-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#12234B] to-[#007a91] hover:from-[#1c356d] hover:to-[#00A8C6] text-white text-[11px] font-extrabold shadow-sm transition-all active:scale-95">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#F5B700]"></i>
+              Spin House Wheel
+            </button>
+          </div>
           <select id="modal-student-house" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A8C6] focus:ring-2 focus:ring-[#00A8C6]/25 outline-none text-sm font-semibold bg-white"></select>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -839,6 +857,96 @@
           <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#12234B] hover:bg-[#1c356d] text-white text-sm font-bold shadow-sm">Save Student</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== CINEMATIC FLYING COATL HOUSE SORTING WHEEL MODAL ==================== -->
+  <div id="wheel-modal" class="hidden fixed inset-0 z-[60] bg-[#060c1d]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="wheel-modal-card" class="bg-[#0e1b3a] text-white rounded-3xl shadow-2xl border border-white/15 max-w-2xl w-full overflow-hidden pop-in my-auto">
+      <!-- Modal Header -->
+      <div class="px-5 py-3.5 bg-[#12234B] border-b border-white/10 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[#C42126] flex items-center justify-center shadow-md shrink-0">
+            <i data-lucide="sparkles" class="w-5 h-5 text-[#F5B700]"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-black tracking-tight text-white truncate">Coatl House Sorting Ceremony</h3>
+            <p id="wheel-student-subtitle" class="text-[11px] font-semibold text-[#00A8C6] truncate">Ready to discover your house!</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="wheel-sound-toggle-btn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors" title="Toggle Sound Effects">
+            <i data-lucide="volume-2" class="w-4 h-4 text-[#00A8C6]"></i>
+            <span id="wheel-sound-label" class="hidden sm:inline">Sound On</span>
+          </button>
+          <button type="button" id="close-wheel-modal-btn" class="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors" title="Close">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cinematic Canvas Stage -->
+      <div id="wheel-stage-wrapper" class="relative w-full aspect-[4/3] sm:aspect-[16/11] max-h-[470px] flex items-center justify-center overflow-hidden select-none">
+        <canvas id="coatl-wheel-canvas" class="w-full h-full block"></canvas>
+
+        <!-- Heroic House Reveal Overlay (Shown in Stage 4) -->
+        <div id="wheel-reveal-overlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-5 text-center pointer-events-none">
+          <div id="wheel-reveal-card" class="pointer-events-auto bg-[#0b152e]/85 backdrop-blur-md border-2 rounded-3xl px-6 py-5 sm:px-8 sm:py-6 shadow-2xl max-w-sm w-full pop-in">
+            <p class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#F5B700] mb-2">Welcome to</p>
+            <div id="wheel-reveal-crest" class="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-2xl bg-white/10 border border-white/25 flex items-center justify-center p-2.5 mb-3 shadow-inner"></div>
+            <h2 id="wheel-reveal-name" class="text-3xl sm:text-4xl font-black tracking-tight text-white">House Name</h2>
+            <p id="wheel-reveal-motto" class="text-xs sm:text-sm font-bold text-slate-200 mt-1"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Bar -->
+      <div class="px-5 py-4 bg-[#12234B] border-t border-white/10 space-y-3">
+        <!-- Spin / Confirm Buttons -->
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button type="button" id="wheel-spin-btn" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#C42126] via-[#d92b30] to-[#a61b20] hover:brightness-110 text-white font-black text-base shadow-lg shadow-rose-950/50 transition-all active:scale-95 flex items-center justify-center gap-2">
+            <i data-lucide="play" class="w-5 h-5 fill-current"></i>
+            <span>Spin the Wheel!</span>
+          </button>
+
+          <button type="button" id="wheel-confirm-btn" class="hidden flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Confirm &amp; Assign House</span>
+          </button>
+
+          <button type="button" id="wheel-spin-again-btn" class="hidden px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/15 transition-all active:scale-95 flex items-center justify-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>Spin Again</span>
+          </button>
+        </div>
+
+        <!-- Discreet Collapsible Staff Balance Controls -->
+        <details class="group pt-1 border-t border-white/10">
+          <summary class="list-none cursor-pointer flex items-center justify-between text-[11px] font-bold text-slate-400 hover:text-slate-200 transition-colors py-1">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-[#00A8C6]"></i>
+              Staff: Balance Counts &amp; Mode
+            </span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform group-open:rotate-180"></i>
+          </summary>
+
+          <div class="mt-2.5 p-3 rounded-xl bg-black/25 border border-white/10 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-300">Balancing Mode:</span>
+              <div class="inline-flex rounded-lg bg-white/10 p-0.5">
+                <button type="button" data-balance-mode="campus" class="wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00A8C6] text-white transition-all">
+                  Campus-Wide Balance
+                </button>
+                <button type="button" data-balance-mode="section" class="wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition-all">
+                  Section-First Balance
+                </button>
+              </div>
+            </div>
+            <p id="wheel-balance-summary" class="text-[11px] text-slate-400"></p>
+            <div id="wheel-balance-counts-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+          </div>
+        </details>
+      </div>
     </div>
   </div>
 
@@ -897,7 +1005,7 @@
   </div>
 
   <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
-  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-20 right-4 z-[70] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
 
   <!-- ==================== FIREBASE & APPLICATION SCRIPT ==================== -->
   <script type="module">
@@ -935,7 +1043,8 @@
       projectId: "coatl-house-point-system",
       storageBucket: "coatl-house-point-system.firebasestorage.app",
       messagingSenderId: "340145511933",
-      appId: "1:340145511933:web:5f716c91cec4c302700d94"
+      appId: "1:340145511933:web:5f716c91cec4c302700d94",
+      measurementId: "G-TY3LG7T2BD"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -1001,7 +1110,7 @@
     // Dual-Engine 1D Barcode Scanner State
     const scannerState = {
       running: false,
-      engine: "native", // "native" or "quagga"
+      engine: "native",
       nativeSupported: false,
       stream: null,
       activeTrack: null,
@@ -1015,6 +1124,38 @@
       pendingQuaggaTime: 0,
       lastScanText: "",
       lastScanTime: 0
+    };
+
+    // Cinematic Flying Coatl House Wheel State
+    const wheelState = {
+      open: false,
+      targetSelectId: null,
+      studentName: "",
+      studentSection: "",
+      excludeStudentId: null,
+      balanceMode: "campus", // "campus" | "section"
+      soundEnabled: true,
+      stage: "idle", // "idle" | "spinning" | "bursting" | "revealed"
+      rafId: null,
+      lastTime: 0,
+      elapsed: 0,
+      stageStartTime: 0,
+      wheelAngle: 0,
+      spinStartAngle: 0,
+      spinTargetAngle: 0,
+      spinDuration: 4.0, // ~3.8-4.0s spin + dive behind
+      burstDuration: 1.15,
+      winnerHouse: null,
+      winnerIndex: -1,
+      lastTickSlice: -1,
+      swellPlayed: false,
+      houseImages: new Map(), // houseId -> HTMLImageElement
+      shards: [],
+      particles: [],
+      confetti: [],
+      shockwaves: [],
+      coatlTrail: [],
+      coatlPos: { x: 0, y: 0, z: 1, angle: 0, scale: 1 }
     };
 
     // ==================== UTILITY HELPERS ====================
@@ -1075,7 +1216,6 @@
       return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     }
 
-    // Client-side image resize & compression via HTML5 Canvas (max 256x256px, preserves transparency)
     function resizeImageToDataUrl(file, maxSize = 256) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1101,11 +1241,7 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-            // Preserve transparency with WebP or PNG
-            let dataUrl = canvas.toDataURL("image/webp", 0.88);
-            if (!dataUrl.startsWith("data:image/webp")) {
-              dataUrl = canvas.toDataURL("image/png");
-            }
+            let dataUrl = canvas.toDataURL("image/png");
             resolve(dataUrl);
           };
           img.src = ev.target.result;
@@ -1132,11 +1268,7 @@
       img.className = "w-full h-full object-contain rounded-full select-none";
 
       img.addEventListener("load", () => {
-        if (state.campusLogoDataUrl) {
-          updateFavicon(state.campusLogoDataUrl);
-        } else {
-          updateFavicon(LOCAL_CAMPUS_LOGO_PATH);
-        }
+        updateFavicon(state.campusLogoDataUrl || LOCAL_CAMPUS_LOGO_PATH);
       });
 
       img.addEventListener("error", () => {
@@ -1227,6 +1359,344 @@
     }
 
     async function handleGoogleSignIn() {
+      hideErrorBanner();
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        console.error("Google Sign-In error:", err);
+        if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return;
+          } catch (redirErr) {
+            showErrorBanner("Google Sign-In Failed", redirErr);
+            return;
+          }
+        }
+        if (err?.code !== "auth/popup-closed-by-user") {
+          showErrorBanner("Google Sign-In Failed", err);
+        }
+      }
+    }
+
+    async function handleGoogleSignOut() {
+      try {
+        await signOut(auth);
+        showToast("Signed Out", "You are now in View-Only mode.", "info");
+      } catch (err) {
+        showErrorBanner("Sign Out Failed", err);
+      }
+    }
+
+    function updateAuthUI() {
+      const signInBtn = document.getElementById("google-signin-btn");
+      const profilePill = document.getElementById("user-profile-pill");
+      const viewOnlyBanner = document.getElementById("view-only-banner");
+      const authBadge = document.getElementById("auth-status-badge");
+
+      if (state.user) {
+        signInBtn.classList.add("hidden");
+        profilePill.classList.remove("hidden");
+        profilePill.classList.add("flex");
+        if (!state.displayMode) viewOnlyBanner.classList.add("hidden");
+
+        document.getElementById("header-user-name").textContent = state.user.displayName || "Staff Member";
+        document.getElementById("header-user-email").textContent = state.user.email || "";
+        authBadge.textContent = "Staff Signed In";
+        authBadge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+
+        const teacherInput = document.getElementById("teacher-name-input");
+        if (teacherInput && !teacherInput.value.trim() && state.user.displayName) {
+          teacherInput.value = state.user.displayName;
+        }
+      } else {
+        signInBtn.classList.remove("hidden");
+        profilePill.classList.add("hidden");
+        profilePill.classList.remove("flex");
+        if (!state.displayMode) viewOnlyBanner.classList.remove("hidden");
+
+        authBadge.textContent = "View-Only";
+        authBadge.className = "hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15";
+      }
+
+      updateSeedBanners();
+    }
+
+    // ==================== FIRESTORE REAL-TIME SYNC & CRUD ====================
+    function setSyncStatus(connected, label) {
+      const dot = document.getElementById("sync-dot");
+      const text = document.getElementById("sync-status");
+      text.textContent = label;
+      dot.className = connected
+        ? "w-2 h-2 rounded-full bg-emerald-400"
+        : "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+    }
+
+    function startFirestoreSync() {
+      // 1. Campus Branding Logo
+      onSnapshot(
+        doc(db, "settings", "branding"),
+        (snap) => {
+          state.campusLogoDataUrl = snap.exists() ? (snap.data()?.logoDataUrl || "") : "";
+          renderCampusLogos();
+        },
+        (err) => console.warn("Branding listener error:", err)
+      );
+
+      // 2. Houses
+      onSnapshot(
+        collection(db, "houses"),
+        (snap) => {
+          state.houses = snap.docs.map(d => ({
+            id: d.id,
+            name: d.data().name || "House",
+            color: d.data().color || "#2563eb",
+            icon: d.data().icon || "🏫",
+            motto: d.data().motto || "",
+            logoDataUrl: d.data().logoDataUrl || d.data().logoUrl || "",
+            totalPoints: Number(d.data().totalPoints) || 0
+          }));
+          setSyncStatus(true, "Live Sync");
+          preloadWheelHouseImages();
+          renderAll();
+        },
+        (err) => {
+          setSyncStatus(false, "Sync Error");
+          handleFirestoreError(err, "sync houses");
+        }
+      );
+
+      // 3. Students (5-field schema)
+      onSnapshot(
+        collection(db, "students"),
+        (snap) => {
+          state.students = snap.docs.map(d => {
+            const data = d.data();
+            return {
+              studentId: String(data.studentId || d.id),
+              lastName: String(data.lastName || ""),
+              firstName: String(data.firstName || ""),
+              section: String(data.section || ""),
+              houseId: String(data.houseId || "")
+            };
+          });
+          if (state.selectedStudent) {
+            const refreshed = state.students.find(s => s.studentId === state.selectedStudent.studentId);
+            if (refreshed) state.selectedStudent = refreshed;
+          }
+          renderAll();
+        },
+        (err) => handleFirestoreError(err, "sync students")
+      );
+
+      // 4. Point Awards Feed
+      const awardsQuery = query(collection(db, "pointAwards"), orderBy("createdAt", "desc"), limit(60));
+      onSnapshot(
+        awardsQuery,
+        (snap) => {
+          state.pointAwards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderFeed();
+          lucide.createIcons();
+        },
+        (err) => handleFirestoreError(err, "sync point awards")
+      );
+    }
+
+    async function initializeRonClarkHouses() {
+      if (!requireSignedIn()) return;
+      try {
+        const existingNormalized = new Set(state.houses.map(h => normalizeText(h.name)));
+        const batch = writeBatch(db);
+        let added = 0;
+
+        for (const h of RON_CLARK_HOUSES) {
+          if (!existingNormalized.has(normalizeText(h.name))) {
+            const newRef = doc(collection(db, "houses"));
+            batch.set(newRef, { ...h });
+            added++;
+          }
+        }
+
+        if (added === 0) {
+          showToast("Already Set Up", "All 8 Ron Clark Academy Houses are already in your database.", "info");
+          return;
+        }
+
+        await batch.commit();
+        showToast("8 Houses Initialized!", `Added ${added} Ron Clark Academy house${added === 1 ? "" : "s"}.`);
+      } catch (err) {
+        handleFirestoreError(err, "initialize 8 Ron Clark houses");
+      }
+    }
+
+    async function saveHouse({ id, name, motto, icon, color }) {
+      if (!requireSignedIn()) return false;
+      try {
+        if (id) {
+          await updateDoc(doc(db, "houses", id), {
+            name: name.trim(),
+            motto: motto.trim(),
+            icon: icon.trim() || "🏫",
+            color
+          });
+          showToast("House Updated", `${name.trim()} saved.`);
+        } else {
+          await addDoc(collection(db, "houses"), {
+            name: name.trim(),
+            motto: motto.trim(),
+            icon: icon.trim() || "🏫",
+            color,
+            logoDataUrl: "",
+            totalPoints: 0
+          });
+          showToast("House Created", `${name.trim()} added.`);
+        }
+        return true;
+      } catch (err) {
+        handleFirestoreError(err, "save house");
+        return false;
+      }
+    }
+
+    async function uploadHouseLogo(houseId, file) {
+      if (!requireSignedIn()) return;
+      try {
+        const dataUrl = await resizeImageToDataUrl(file, 256);
+        await updateDoc(doc(db, "houses", houseId), { logoDataUrl: dataUrl });
+        showToast("Logo Uploaded!", "House crest synced across all devices.");
+      } catch (err) {
+        handleFirestoreError(err, "upload house logo");
+      }
+    }
+
+    async function removeHouseLogo(houseId) {
+      if (!requireSignedIn()) return;
+      try {
+        await updateDoc(doc(db, "houses", houseId), { logoDataUrl: "" });
+        showToast("Logo Removed", "House reverted to fallback emoji.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "remove house logo");
+      }
+    }
+
+    async function resetHousePoints(houseId) {
+      if (!requireSignedIn()) return;
+      try {
+        await updateDoc(doc(db, "houses", houseId), { totalPoints: 0 });
+        showToast("Points Reset", "House total reset to 0.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "reset house points");
+      }
+    }
+
+    async function deleteHouse(houseId) {
+      if (!requireSignedIn()) return;
+      try {
+        await deleteDoc(doc(db, "houses", houseId));
+        showToast("House Deleted", "House removed from database.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "delete house");
+      }
+    }
+
+    async function uploadCampusLogo(file) {
+      if (!requireSignedIn()) return;
+      try {
+        const dataUrl = await resizeImageToDataUrl(file, 256);
+        await setDoc(doc(db, "settings", "branding"), { logoDataUrl: dataUrl }, { merge: true });
+        showToast("Campus Logo Synced!", "Updated header, TV mode, and favicon for all staff.");
+      } catch (err) {
+        handleFirestoreError(err, "upload campus logo");
+      }
+    }
+
+    async function removeCampusLogo() {
+      if (!requireSignedIn()) return;
+      try {
+        await setDoc(doc(db, "settings", "branding"), { logoDataUrl: "" }, { merge: true });
+        showToast("Campus Logo Reset", "Reverted to default Edwin J. Kiest Coatls logo.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "reset campus logo");
+      }
+    }
+
+    async function saveStudent(studentObj, originalStudentId = null) {
+      if (!requireSignedIn()) return null;
+      try {
+        const clean = {
+          studentId: studentObj.studentId.trim(),
+          lastName: studentObj.lastName.trim(),
+          firstName: studentObj.firstName.trim(),
+          section: studentObj.section.trim(),
+          houseId: studentObj.houseId
+        };
+        if (originalStudentId && originalStudentId !== clean.studentId) {
+          const batch = writeBatch(db);
+          batch.delete(doc(db, "students", originalStudentId));
+          batch.set(doc(db, "students", clean.studentId), clean);
+          await batch.commit();
+        } else {
+          await setDoc(doc(db, "students", clean.studentId), clean);
+        }
+        return clean;
+      } catch (err) {
+        handleFirestoreError(err, "save student");
+        return null;
+      }
+    }
+
+    async function deleteStudent(studentId) {
+      if (!requireSignedIn()) return;
+      try {
+        await deleteDoc(doc(db, "students", studentId));
+        if (state.selectedStudent?.studentId === studentId) clearSelectedStudent();
+        showToast("Student Removed", `ID ${studentId} deleted.`, "info");
+      } catch (err) {
+        handleFirestoreError(err, "delete student");
+      }
+    }
+
+    async function awardPointsToStudent({ student, points, reason, note, teacherName }) {
+      if (!requireSignedIn()) return false;
+      const house = getHouseById(student.houseId);
+      if (!house.id) {
+        showToast("No House Assigned", "Assign this student to a house first.", "warning");
+        return false;
+      }
+
+      try {
+        const cleanTeacher = teacherName.trim() || state.user?.displayName || "Staff";
+        localStorage.setItem("coatl_teacher_name", cleanTeacher);
+
+        const batch = writeBatch(db);
+        const houseRef = doc(db, "houses", house.id);
+        const awardRef = doc(collection(db, "pointAwards"));
+
+        batch.update(houseRef, { totalPoints: increment(points) });
+        batch.set(awardRef, {
+          studentId: student.studentId,
+          studentName: getStudentFullName(student),
+          section: student.section || "",
+          houseId: house.id,
+          houseName: house.name,
+          houseColor: house.color,
+          points,
+          reason,
+          note: note.trim(),
+          awardedBy: cleanTeacher,
+          awardedByEmail: state.user?.email || "",
+          createdAt: serverTimestamp()
+        });
+
+        await batch.commit();
+        showToast(`+${points} Points to ${house.name}!`, `${getStudentFullName(student)} earned points for ${reason}.`);
+        return true;
+      } catch (err) {
+        handleFirestoreError(err, "award points");
+        return false;
+      }
+    }
+
     // ==================== HIGH-ACCURACY 1D BARCODE SCANNING & LOOKUP ====================
     function normalizeScannedBarcode(raw) {
       return String(raw || "")
@@ -1273,7 +1743,6 @@
       scannerState.lastScanText = cleanId;
       scannerState.lastScanTime = now;
 
-      // Audio + Haptic + Visual green reticle flash
       playScanBeep();
       if (navigator.vibrate) navigator.vibrate(70);
 
@@ -1334,14 +1803,12 @@
       if (!track || typeof track.getCapabilities !== "function") return;
       const caps = track.getCapabilities();
 
-      // Continuous autofocus if supported
       if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
         try {
           await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
         } catch (_) {}
       }
 
-      // Zoom control (default ~1.5x–1.8x if supported for sharper focus on small ID badges)
       if (caps.zoom && typeof caps.zoom.min === "number" && typeof caps.zoom.max === "number" && caps.zoom.max > caps.zoom.min) {
         const min = caps.zoom.min;
         const max = Math.min(caps.zoom.max, 5);
@@ -1358,7 +1825,6 @@
         } catch (_) {}
       }
 
-      // Torch / Flashlight control
       if (caps.torch) {
         torchBtn.classList.remove("hidden");
       }
@@ -1387,7 +1853,6 @@
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: baseVideoConstraints, audio: false });
       } catch (_) {
-        // Fallback to standard constraints if HD is rejected by device
         stream = await navigator.mediaDevices.getUserMedia({
           video: scannerState.selectedDeviceId
             ? { deviceId: { exact: scannerState.selectedDeviceId } }
@@ -1415,7 +1880,6 @@
         if (ts - scannerState.lastFrameTime >= 85 && video.readyState >= 2 && video.videoWidth > 0) {
           scannerState.lastFrameTime = ts;
           try {
-            // Crop wide horizontal 1D targeting band (84% width x 36% height)
             const vw = video.videoWidth;
             const vh = video.videoHeight;
             const cw = Math.round(vw * 0.84);
@@ -1503,7 +1967,6 @@
       scannerState.pendingQuaggaCode = "";
       scannerState.pendingQuaggaTime = 0;
 
-      // Consistency check: require 2 matching normalized reads within 800ms to prevent 1D misreads
       scannerState.quaggaDetectedHandler = (result) => {
         const raw = result?.codeResult?.code;
         const clean = normalizeScannedBarcode(raw);
@@ -1523,7 +1986,6 @@
       window.Quagga.onDetected(scannerState.quaggaDetectedHandler);
       window.Quagga.start();
 
-      // Grab active track from Quagga2 for Zoom, Torch, and Camera Selection
       const track = window.Quagga.CameraAccess?.getActiveTrack?.() || null;
       await applyTrackCapabilities(track);
       await populateCameraList();
@@ -1776,6 +2238,923 @@
       dropdown.classList.remove("hidden");
     }
 
+    // ==================== CINEMATIC FLYING COATL & BURST-THROUGH HOUSE WHEEL ====================
+    let wheelAudioCtx = null;
+
+    function getWheelAudioCtx() {
+      if (!wheelState.soundEnabled) return null;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!wheelAudioCtx) wheelAudioCtx = new AudioCtx();
+        if (wheelAudioCtx.state === "suspended") wheelAudioCtx.resume();
+        return wheelAudioCtx;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function playWheelTickSound(speedRatio = 1) {
+      const ctx = getWheelAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        const freq = 420 + Math.min(350, speedRatio * 260);
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.035);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      } catch (_) {}
+    }
+
+    function playAnticipationSwell() {
+      const ctx = getWheelAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.78);
+        gain.gain.setValueAtTime(0.005, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.72);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(300, now);
+        filter.frequency.exponentialRampToValueAtTime(1800, now + 0.78);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.85);
+      } catch (_) {}
+    }
+
+    function playBurstImpactAndFanfare() {
+      const ctx = getWheelAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        // 1. Deep Bass Impact Boom
+        const boom = ctx.createOscillator();
+        const boomGain = ctx.createGain();
+        boom.type = "sine";
+        boom.frequency.setValueAtTime(145, now);
+        boom.frequency.exponentialRampToValueAtTime(34, now + 0.42);
+        boomGain.gain.setValueAtTime(0.32, now);
+        boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        boom.connect(boomGain);
+        boomGain.connect(ctx.destination);
+        boom.start(now);
+        boom.stop(now + 0.5);
+
+        // 2. Triumphant Brass / Chime Fanfare Chord (C5 - E5 - G5 - C6)
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const t = now + 0.08 + idx * 0.075;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = idx === notes.length - 1 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.11, t + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 1.0);
+        });
+      } catch (_) {}
+    }
+
+    function preloadWheelHouseImages() {
+      wheelState.houseImages.clear();
+      state.houses.forEach(h => {
+        const src = getHouseLogoSrc(h);
+        if (!src) return;
+        const img = new Image();
+        img.src = src;
+        wheelState.houseImages.set(h.id, img);
+      });
+    }
+
+    function computeBalancedHouseCounts() {
+      const activeStudents = state.students.filter(s => !wheelState.excludeStudentId || s.studentId !== wheelState.excludeStudentId);
+      const sectionKey = normalizeText(wheelState.studentSection);
+
+      const counts = state.houses.map(h => {
+        const campusCount = activeStudents.filter(s => s.houseId === h.id).length;
+        const sectionCount = sectionKey
+          ? activeStudents.filter(s => s.houseId === h.id && normalizeText(s.section) === sectionKey).length
+          : 0;
+        return { house: h, campusCount, sectionCount };
+      });
+
+      let eligible = counts;
+      if (wheelState.balanceMode === "section" && sectionKey) {
+        const minSec = Math.min(...counts.map(c => c.sectionCount));
+        const secTied = counts.filter(c => c.sectionCount === minSec);
+        const minCamp = Math.min(...secTied.map(c => c.campusCount));
+        eligible = secTied.filter(c => c.campusCount === minCamp);
+      } else {
+        const minCamp = Math.min(...counts.map(c => c.campusCount));
+        eligible = counts.filter(c => c.campusCount === minCamp);
+      }
+
+      return { counts, eligible, hasSection: Boolean(sectionKey) };
+    }
+
+    function renderWheelBalancePanel() {
+      const { counts, eligible, hasSection } = computeBalancedHouseCounts();
+      const summaryEl = document.getElementById("wheel-balance-summary");
+      const gridEl = document.getElementById("wheel-balance-counts-grid");
+      const eligibleIds = new Set(eligible.map(e => e.house.id));
+
+      if (wheelState.balanceMode === "section" && hasSection) {
+        summaryEl.textContent = `Section "${wheelState.studentSection}" balanced first, ties broken by campus total. Eligible pool: ${eligible.length} house${eligible.length === 1 ? "" : "s"}.`;
+      } else {
+        summaryEl.textContent = `Campus-wide balance active: choosing uniformly at random from the ${eligible.length} house${eligible.length === 1 ? "" : "s"} tied for lowest student count.`;
+      }
+
+      gridEl.innerHTML = counts.map(({ house, campusCount, sectionCount }) => {
+        const isEligible = eligibleIds.has(house.id);
+        return `
+          <div class="px-2 py-1.5 rounded-lg border ${isEligible ? "bg-emerald-500/15 border-emerald-400/40" : "bg-white/5 border-white/10"} flex items-center justify-between gap-1">
+            <span class="font-bold truncate text-[11px]" style="color: ${isEligible ? "#6ee7b7" : "#cbd5e1"};">${escapeHtml(house.name)}</span>
+            <span class="font-mono font-extrabold text-[11px] text-white shrink-0">
+              ${campusCount}${wheelState.balanceMode === "section" && hasSection ? ` <span class="text-[#00A8C6]">(${sectionCount})</span>` : ""}
+            </span>
+          </div>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".wheel-balance-mode-btn").forEach(btn => {
+        const active = btn.dataset.balanceMode === wheelState.balanceMode;
+        btn.className = active
+          ? "wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#00A8C6] text-white transition-all"
+          : "wheel-balance-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition-all";
+      });
+    }
+
+    function openHouseWheelModal({ targetSelectId, studentName = "", studentSection = "", excludeStudentId = null }) {
+      if (state.houses.length === 0) {
+        showToast("No Houses Yet", "Initialize the 8 Ron Clark Houses in the Houses tab first.", "warning");
+        return;
+      }
+
+      wheelState.open = true;
+      wheelState.targetSelectId = targetSelectId;
+      wheelState.studentName = studentName.trim();
+      wheelState.studentSection = studentSection.trim();
+      wheelState.excludeStudentId = excludeStudentId || null;
+
+      document.getElementById("wheel-student-subtitle").textContent = wheelState.studentName
+        ? `Sorting ${wheelState.studentName}${wheelState.studentSection ? ` (${wheelState.studentSection})` : ""}...`
+        : "Ready to discover your house!";
+
+      preloadWheelHouseImages();
+      renderWheelBalancePanel();
+      resetWheelToIdle();
+
+      document.getElementById("wheel-modal").classList.remove("hidden");
+      lucide.createIcons();
+      startWheelAnimationLoop();
+    }
+
+    function closeHouseWheelModal() {
+      wheelState.open = false;
+      if (wheelState.rafId) {
+        cancelAnimationFrame(wheelState.rafId);
+        wheelState.rafId = null;
+      }
+      document.getElementById("wheel-modal").classList.add("hidden");
+    }
+
+    function resetWheelToIdle() {
+      wheelState.stage = "idle";
+      wheelState.winnerHouse = null;
+      wheelState.winnerIndex = -1;
+      wheelState.shards = [];
+      wheelState.particles = [];
+      wheelState.confetti = [];
+      wheelState.shockwaves = [];
+      wheelState.coatlTrail = [];
+      wheelState.swellPlayed = false;
+
+      document.getElementById("wheel-reveal-overlay").classList.add("hidden");
+      document.getElementById("wheel-spin-btn").classList.remove("hidden");
+      document.getElementById("wheel-spin-btn").disabled = false;
+      document.getElementById("wheel-confirm-btn").classList.add("hidden");
+      document.getElementById("wheel-spin-again-btn").classList.add("hidden");
+    }
+
+    function triggerWheelSpin() {
+      if (wheelState.stage === "spinning" || wheelState.stage === "bursting") return;
+      if (state.houses.length === 0) return;
+
+      const { eligible } = computeBalancedHouseCounts();
+      const picked = eligible[Math.floor(Math.random() * eligible.length)].house;
+      const winIdx = state.houses.findIndex(h => h.id === picked.id);
+
+      wheelState.winnerHouse = picked;
+      wheelState.winnerIndex = winIdx;
+      wheelState.stage = "spinning";
+      wheelState.stageStartTime = performance.now();
+      wheelState.swellPlayed = false;
+      wheelState.shards = [];
+      wheelState.confetti = [];
+      wheelState.shockwaves = [];
+
+      const n = state.houses.length;
+      const sliceAngle = (Math.PI * 2) / n;
+      // Pointer sits at top (-PI/2). Target angle aligns winning slice center to -PI/2.
+      const winnerCenter = winIdx * sliceAngle + sliceAngle / 2;
+      const jitter = (Math.random() - 0.5) * sliceAngle * 0.55;
+      const desiredMod = ((-Math.PI / 2 - winnerCenter + jitter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const currentMod = ((wheelState.wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const delta = (desiredMod - currentMod + Math.PI * 2) % (Math.PI * 2);
+      const extraSpins = (7 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+
+      wheelState.spinStartAngle = wheelState.wheelAngle;
+      wheelState.spinTargetAngle = wheelState.wheelAngle + extraSpins + delta;
+      wheelState.lastTickSlice = -1;
+
+      document.getElementById("wheel-reveal-overlay").classList.add("hidden");
+      document.getElementById("wheel-spin-btn").disabled = true;
+      document.getElementById("wheel-spin-btn").classList.add("hidden");
+      document.getElementById("wheel-confirm-btn").classList.add("hidden");
+      document.getElementById("wheel-spin-again-btn").classList.add("hidden");
+    }
+
+    function launchBurstThrough(cx, cy, radius) {
+      wheelState.stage = "bursting";
+      wheelState.stageStartTime = performance.now();
+
+      playBurstImpactAndFanfare();
+      if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
+
+      // Quick screen shake on modal card
+      const card = document.getElementById("wheel-modal-card");
+      card.classList.remove("wheel-shake");
+      void card.offsetWidth;
+      card.classList.add("wheel-shake");
+
+      // Shatter wheel into radial house-colored shards flying outward
+      const n = state.houses.length;
+      const sliceAngle = (Math.PI * 2) / n;
+      wheelState.shards = state.houses.map((h, i) => {
+        const startA = wheelState.wheelAngle + i * sliceAngle;
+        const midA = startA + sliceAngle / 2;
+        const speed = 260 + Math.random() * 190;
+        return {
+          house: h,
+          startA,
+          endA: startA + sliceAngle,
+          x: cx,
+          y: cy,
+          vx: Math.cos(midA) * speed,
+          vy: Math.sin(midA) * speed,
+          rot: 0,
+          vrot: (Math.random() - 0.5) * 6,
+          alpha: 1,
+          radius
+        };
+      });
+
+      // Expanding golden-teal & house-colored shockwaves
+      const winColor = wheelState.winnerHouse?.color || "#00A8C6";
+      wheelState.shockwaves.push(
+        { x: cx, y: cy, r: 14, maxR: radius * 2.1, color: "#F5B700", alpha: 1, width: 10 },
+        { x: cx, y: cy, r: 8, maxR: radius * 1.8, color: winColor, alpha: 0.95, width: 7 },
+        { x: cx, y: cy, r: 4, maxR: radius * 1.5, color: "#00A8C6", alpha: 0.9, width: 5 }
+      );
+
+      // Explosion of house-colored + Coatl-teal + Gold confetti
+      const palette = [winColor, winColor, "#00A8C6", "#F5B700", "#C42126", "#FFFFFF"];
+      for (let i = 0; i < 110; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 120 + Math.random() * 380;
+        wheelState.confetti.push({
+          x: cx + (Math.random() - 0.5) * 20,
+          y: cy + (Math.random() - 0.5) * 20,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 90,
+          w: 6 + Math.random() * 7,
+          h: 4 + Math.random() * 5,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 12,
+          life: 1
+        });
+      }
+    }
+
+    function showHeroicReveal() {
+      wheelState.stage = "revealed";
+      const house = wheelState.winnerHouse;
+      if (!house) return;
+
+      const card = document.getElementById("wheel-reveal-card");
+      card.style.borderColor = house.color;
+      card.style.boxShadow = `0 0 45px ${house.color}66`;
+
+      document.getElementById("wheel-reveal-crest").innerHTML = renderHouseLogoMarkup(house, "w-20 h-20 sm:w-24 sm:h-24", "text-6xl");
+      document.getElementById("wheel-reveal-name").textContent = house.name;
+      document.getElementById("wheel-reveal-name").style.color = "#FFFFFF";
+      document.getElementById("wheel-reveal-motto").textContent = house.motto || "Edwin J. Kiest Coatls";
+
+      document.getElementById("wheel-reveal-overlay").classList.remove("hidden");
+      document.getElementById("wheel-confirm-btn").classList.remove("hidden");
+      document.getElementById("wheel-spin-again-btn").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    // ==================== CUSTOM ILLUSTRATED COATL CANVAS RENDERER ====================
+    function spawnCoatlMagicParticle(x, y, burst = false) {
+      const colors = ["#00A8C6", "#F5B700", "#C42126", "#38bdf8", "#fde047"];
+      wheelState.particles.push({
+        x: x + (Math.random() - 0.5) * 10,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: (Math.random() - 0.5) * (burst ? 160 : 45),
+        vy: (Math.random() - 0.5) * (burst ? 160 : 45),
+        size: burst ? 3.5 + Math.random() * 4 : 2 + Math.random() * 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 1,
+        decay: burst ? 1.4 : 2.1,
+        isFeather: Math.random() < 0.25
+      });
+    }
+
+    function drawIllustratedCoatl(ctx, headX, headY, heading, scale, alpha, trailPoints, flare = 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+      // 1. Sinuous Multi-Segment Articulated Serpent Body along trailing spline
+      if (trailPoints.length > 2) {
+        const total = trailPoints.length;
+        for (let i = total - 1; i >= 1; i--) {
+          const p = trailPoints[i];
+          const t = i / total; // 0 near head, 1 at tail tip
+          const segRadius = Math.max(2.5, (1 - t * 0.78) * 14 * scale);
+
+          // Glowing turquoise/gold feather tufts along the spine
+          if (i % 3 === 0 && i < total - 2) {
+            const prev = trailPoints[Math.max(0, i - 1)];
+            const segAng = Math.atan2(prev.y - p.y, prev.x - p.x);
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(segAng);
+            ctx.fillStyle = i % 6 === 0 ? "#00A8C6" : "#0284c7";
+            ctx.beginPath();
+            ctx.ellipse(-4 * scale, -segRadius * (1.1 + flare * 0.4), 8 * scale, 3 * scale, -0.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#F5B700";
+            ctx.beginPath();
+            ctx.ellipse(-4 * scale, segRadius * (1.05 + flare * 0.35), 6 * scale, 2.2 * scale, 0.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Crimson Red Serpent Scale Segment
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, segRadius, 0, Math.PI * 2);
+          ctx.fillStyle = i % 2 === 0 ? "#C42126" : "#a61b20";
+          ctx.fill();
+          ctx.lineWidth = Math.max(1, 1.4 * scale);
+          ctx.strokeStyle = "#12234B";
+          ctx.stroke();
+
+          // Teal Aztec Geometric Fretwork Belly Accent
+          if (i % 2 === 0 && segRadius > 5) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, segRadius * 0.48, 0, Math.PI * 2);
+            ctx.strokeStyle = "#00A8C6";
+            ctx.lineWidth = Math.max(1, 1.8 * scale);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 2. Fierce, Friendly Crimson-Red Feathered Coatl Head
+      ctx.translate(headX, headY);
+      ctx.rotate(heading);
+      ctx.scale(scale, scale);
+
+      // Subtle glow behind head
+      ctx.shadowColor = "rgba(0, 168, 198, 0.65)";
+      ctx.shadowBlur = 12 + flare * 18;
+
+      // Layered Teal & Blue Feather Crest (flares outward on burst!)
+      const crestFeathers = [
+        { ang: -2.45 - flare * 0.2, len: 26 + flare * 10, col: "#00A8C6" },
+        { ang: -2.15 - flare * 0.15, len: 30 + flare * 12, col: "#0284c7" },
+        { ang: -1.85 - flare * 0.1, len: 28 + flare * 10, col: "#00A8C6" },
+        { ang: -1.55, len: 22 + flare * 8, col: "#38bdf8" },
+        { ang: 2.35 + flare * 0.2, len: 20 + flare * 8, col: "#00A8C6" }
+      ];
+      crestFeathers.forEach(f => {
+        ctx.save();
+        ctx.rotate(f.ang);
+        ctx.fillStyle = f.col;
+        ctx.strokeStyle = "#12234B";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(f.len * 0.45, 0, f.len * 0.5, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      ctx.shadowBlur = 0;
+
+      // Curling Teal Tongue
+      ctx.strokeStyle = "#00A8C6";
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(18, 4);
+      ctx.quadraticCurveTo(28, 8, 33, 2);
+      ctx.stroke();
+
+      // Gold Lower Jaw & Fangs
+      ctx.fillStyle = "#F5B700";
+      ctx.strokeStyle = "#12234B";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-6, 5);
+      ctx.quadraticCurveTo(10, 14, 21, 7);
+      ctx.lineTo(14, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // White Fangs
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.moveTo(14, 1);
+      ctx.lineTo(17, 7);
+      ctx.lineTo(11, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main Crimson Head & Snout
+      ctx.fillStyle = "#C42126";
+      ctx.strokeStyle = "#12234B";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-14, -8);
+      ctx.quadraticCurveTo(2, -16, 18, -7);
+      ctx.quadraticCurveTo(26, -2, 22, 4);
+      ctx.lineTo(4, 5);
+      ctx.quadraticCurveTo(-12, 7, -14, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Expressive Green Eye
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.ellipse(3, -5, 5.5, 4.2, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#12234B";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#16a34a";
+      ctx.beginPath();
+      ctx.arc(4.2, -5, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(4.8, -5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.arc(5.5, -6, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gold Ear Ring / Aztec Ornament
+      ctx.fillStyle = "#F5B700";
+      ctx.beginPath();
+      ctx.arc(-8, 1, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#12234B";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawHouseWheel(ctx, cx, cy, radius, angle, glowIntensity = 0) {
+      const n = state.houses.length;
+      if (n === 0) return;
+      const sliceAngle = (Math.PI * 2) / n;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Outer Golden Rim Glow
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 8, 0, Math.PI * 2);
+      ctx.fillStyle = "#0b152e";
+      ctx.shadowColor = glowIntensity > 0 ? "#F5B700" : "rgba(0, 168, 198, 0.35)";
+      ctx.shadowBlur = 16 + glowIntensity * 28;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#F5B700";
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Draw Slices
+      ctx.rotate(angle);
+      state.houses.forEach((h, i) => {
+        const startA = i * sliceAngle;
+        const endA = startA + sliceAngle;
+        const midA = startA + sliceAngle / 2;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, startA, endA);
+        ctx.closePath();
+        ctx.fillStyle = h.color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.stroke();
+
+        // Slice Label & Custom Logo / Icon
+        ctx.save();
+        ctx.rotate(midA);
+
+        const img = wheelState.houseImages.get(h.id);
+        const logoDist = radius * 0.68;
+        const logoSize = Math.min(34, radius * 0.24);
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.save();
+          ctx.translate(logoDist, 0);
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.arc(0, 0, logoSize * 0.58, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          ctx.fill();
+          ctx.drawImage(img, -logoSize / 2, -logoSize / 2, logoSize, logoSize);
+          ctx.restore();
+        } else {
+          ctx.font = `${Math.round(logoSize * 0.85)}px Inter, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(h.icon || "🏫", logoDist, 0);
+        }
+
+        // House Name
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `800 ${Math.max(10, Math.round(radius * 0.088))}px Inter, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 4;
+        ctx.fillText(h.name, radius * 0.4, 0);
+        ctx.restore();
+      });
+
+      // Rim Pegs
+      for (let i = 0; i < n; i++) {
+        const a = i * sliceAngle;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (radius - 3), Math.sin(a) * (radius - 3), 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#F5B700";
+        ctx.fill();
+      }
+
+      // Center Hub + Anticipation Energy Cracks (when Coatl dives behind!)
+      if (glowIntensity > 0.02) {
+        ctx.save();
+        for (let i = 0; i < 12; i++) {
+          const rayA = (i / 12) * Math.PI * 2 + wheelState.elapsed * 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(rayA) * radius * (0.35 + glowIntensity * 0.7), Math.sin(rayA) * radius * (0.35 + glowIntensity * 0.7));
+          ctx.strokeStyle = i % 2 === 0 ? `rgba(245, 183, 0, ${glowIntensity * 0.9})` : `rgba(0, 168, 198, ${glowIntensity * 0.9})`;
+          ctx.lineWidth = 2 + glowIntensity * 4;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = "#12234B";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#F5B700";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.08, 0, Math.PI * 2);
+      ctx.fillStyle = glowIntensity > 0.1 ? "#00A8C6" : "#C42126";
+      ctx.fill();
+
+      ctx.restore();
+
+      // Top Golden Pointer Arrow
+      ctx.save();
+      ctx.translate(cx, cy - radius - 10);
+      ctx.fillStyle = "#F5B700";
+      ctx.strokeStyle = "#12234B";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 18);
+      ctx.lineTo(-12, -8);
+      ctx.lineTo(12, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function startWheelAnimationLoop() {
+      if (wheelState.rafId) cancelAnimationFrame(wheelState.rafId);
+      wheelState.lastTime = performance.now();
+
+      const canvas = document.getElementById("coatl-wheel-canvas");
+      const ctx = canvas.getContext("2d");
+
+      const frame = (now) => {
+        if (!wheelState.open) return;
+        const dt = Math.min(0.05, (now - wheelState.lastTime) / 1000);
+        wheelState.lastTime = now;
+        wheelState.elapsed += dt;
+
+        // High-DPI responsive canvas sizing
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = Math.max(300, Math.round(rect.width * dpr));
+        const targetH = Math.max(240, Math.round(rect.height * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const radius = Math.min(w, h) * 0.34;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Rotating Radiant Light Rays in Stage 4 (Revealed)
+        if (wheelState.stage === "revealed" && wheelState.winnerHouse) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(wheelState.elapsed * 0.35);
+          const rayCount = 16;
+          for (let i = 0; i < rayCount; i++) {
+            const a1 = (i / rayCount) * Math.PI * 2;
+            const a2 = a1 + Math.PI / rayCount;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, Math.max(w, h), a1, a2);
+            ctx.closePath();
+            ctx.fillStyle = i % 2 === 0 ? `${wheelState.winnerHouse.color}28` : "rgba(245, 183, 0, 0.08)";
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Determine Coatl position, depth (z < 0 = behind wheel, z >= 0 = in front), & wheel state
+        let wheelVisible = true;
+        let wheelGlow = 0;
+        let wheelJitterX = 0;
+        let wheelJitterY = 0;
+        let coatlX = cx;
+        let coatlY = cy;
+        let coatlZ = 1;
+        let coatlScale = 0.92;
+        let coatlAlpha = 1;
+        let coatlFlare = 0;
+
+        if (wheelState.stage === "idle") {
+          // Stage 1: Gentle majestic halo orbit around the outer edge of the wheel
+          const t = wheelState.elapsed * 1.1;
+          coatlX = cx + Math.cos(t) * (radius * 1.32);
+          coatlY = cy + Math.sin(t) * (radius * 1.02);
+          coatlZ = Math.sin(t) >= 0 ? 1 : -1;
+          coatlScale = 0.85 + Math.sin(t) * 0.14;
+          coatlAlpha = coatlZ < 0 ? 0.65 : 1;
+        } else if (wheelState.stage === "spinning") {
+          const tSec = (now - wheelState.stageStartTime) / 1000;
+          const progress = Math.min(1, tSec / wheelState.spinDuration);
+          // Quartic ease-out for crisp wheel deceleration
+          const easeOut = 1 - Math.pow(1 - progress, 4);
+          wheelState.wheelAngle = wheelState.spinStartAngle + (wheelState.spinTargetAngle - wheelState.spinStartAngle) * easeOut;
+
+          // Peg tick sound when crossing slice boundaries
+          const n = state.houses.length;
+          if (n > 0) {
+            const sliceAngle = (Math.PI * 2) / n;
+            const currentSlice = Math.floor((((wheelState.wheelAngle + Math.PI / 2) % (Math.PI * 2)) + Math.PI * 2) / sliceAngle) % n;
+            if (currentSlice !== wheelState.lastTickSlice) {
+              wheelState.lastTickSlice = currentSlice;
+              playWheelTickSound(1 - progress);
+            }
+          }
+
+          if (progress < 0.78) {
+            // Stage 2: Dynamic orbital & figure-8 flight around the wheel
+            const f = tSec * 3.8;
+            coatlX = cx + Math.cos(f) * (radius * 1.38);
+            coatlY = cy + Math.sin(f * 2) * (radius * 0.68);
+            coatlZ = Math.sin(f) >= 0 ? 1 : -1;
+            coatlScale = 0.92 + Math.sin(f) * 0.22;
+            coatlAlpha = coatlZ < 0 ? 0.55 : 1;
+            if (Math.random() < 0.65) spawnCoatlMagicParticle(coatlX, coatlY, false);
+          } else {
+            // Stage 3a: Final ~0.8s — Coatl dives BEHIND the wheel & wheel shudders with energy!
+            if (!wheelState.swellPlayed) {
+              wheelState.swellPlayed = true;
+              playAnticipationSwell();
+            }
+            const diveP = (progress - 0.78) / 0.22; // 0 -> 1
+            coatlZ = -1;
+            coatlX = cx + (1 - diveP) * radius * 0.85 * Math.cos(tSec * 5);
+            coatlY = cy + (1 - diveP) * radius * 0.4;
+            coatlScale = 0.85 - diveP * 0.25;
+            coatlAlpha = Math.max(0.25, 1 - diveP * 0.55);
+            wheelGlow = diveP;
+            const shakeMag = diveP * 4.5;
+            wheelJitterX = (Math.random() - 0.5) * shakeMag * 2;
+            wheelJitterY = (Math.random() - 0.5) * shakeMag * 2;
+            if (Math.random() < 0.8) spawnCoatlMagicParticle(cx, cy, true);
+          }
+
+          if (progress >= 1) {
+            launchBurstThrough(cx, cy, radius);
+          }
+        } else if (wheelState.stage === "bursting") {
+          // Stage 3b: BOOM! Coatl bursts STRAIGHT THROUGH the back of the wheel toward the viewer!
+          wheelVisible = false;
+          const tSec = (now - wheelState.stageStartTime) / 1000;
+          const bp = Math.min(1, tSec / wheelState.burstDuration);
+          coatlZ = 1;
+
+          if (bp < 0.45) {
+            const p = bp / 0.45;
+            coatlX = cx + Math.sin(p * Math.PI) * 18;
+            coatlY = cy - p * 35;
+            coatlScale = 0.65 + p * 1.45; // Heroic scale-up toward viewer!
+            coatlFlare = p;
+          } else {
+            const p = (bp - 0.45) / 0.55;
+            coatlX = cx + Math.sin(p * Math.PI * 1.2) * (radius * 1.15);
+            coatlY = cy - 35 - Math.sin(p * Math.PI) * (radius * 0.75);
+            coatlScale = 2.1 - p * 1.05;
+            coatlFlare = Math.max(0, 1 - p);
+          }
+          if (Math.random() < 0.85) spawnCoatlMagicParticle(coatlX, coatlY, true);
+
+          if (bp >= 1) {
+            showHeroicReveal();
+          }
+        } else if (wheelState.stage === "revealed") {
+          // Stage 4: Coatl loops triumphantly around the radiant house reveal
+          wheelVisible = false;
+          const t = wheelState.elapsed * 1.35;
+          coatlX = cx + Math.cos(t) * (radius * 1.45);
+          coatlY = cy + Math.sin(t) * (radius * 1.12);
+          coatlZ = 1;
+          coatlScale = 0.92;
+          if (Math.random() < 0.35) spawnCoatlMagicParticle(coatlX, coatlY, false);
+        }
+
+        // Update Coatl trailing spline
+        const prevHead = wheelState.coatlTrail[0] || { x: coatlX - 1, y: coatlY };
+        const heading = Math.atan2(coatlY - prevHead.y, coatlX - prevHead.x);
+        wheelState.coatlTrail.unshift({ x: coatlX, y: coatlY });
+        if (wheelState.coatlTrail.length > 22) wheelState.coatlTrail.pop();
+
+        // Draw Coatl BEHIND wheel if z < 0
+        if (coatlZ < 0) {
+          drawIllustratedCoatl(ctx, coatlX, coatlY, heading, coatlScale, coatlAlpha, wheelState.coatlTrail, coatlFlare);
+        }
+
+        // Draw Wheel (Idle / Spinning)
+        if (wheelVisible) {
+          drawHouseWheel(ctx, cx + wheelJitterX, cy + wheelJitterY, radius, wheelState.wheelAngle, wheelGlow);
+        }
+
+        // Draw Shattered Radial Shards (Bursting)
+        if (wheelState.shards.length > 0) {
+          wheelState.shards.forEach(s => {
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            s.rot += s.vrot * dt;
+            s.alpha = Math.max(0, s.alpha - dt * 1.15);
+            if (s.alpha <= 0) return;
+
+            ctx.save();
+            ctx.globalAlpha = s.alpha;
+            ctx.translate(s.x, s.y);
+            ctx.rotate(s.rot);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, s.radius, s.startA, s.endA);
+            ctx.closePath();
+            ctx.fillStyle = s.house.color;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#F5B700";
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // Draw Expanding Shockwave Rings
+        wheelState.shockwaves = wheelState.shockwaves.filter(sw => {
+          sw.r += (sw.maxR - sw.r) * dt * 6.5;
+          sw.alpha = Math.max(0, sw.alpha - dt * 1.45);
+          if (sw.alpha <= 0.02) return false;
+          ctx.save();
+          ctx.globalAlpha = sw.alpha;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = sw.width * sw.alpha;
+          ctx.stroke();
+          ctx.restore();
+          return true;
+        });
+
+        // Draw Magic Stardust & Feather Particles
+        wheelState.particles = wheelState.particles.filter(p => {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= p.decay * dt;
+          if (p.life <= 0) return false;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          if (p.isFeather) {
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.life * 6);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.size * 1.8, p.size * 0.65, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          return true;
+        });
+
+        // Draw Confetti
+        wheelState.confetti = wheelState.confetti.filter(c => {
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          c.vy += 320 * dt; // gravity
+          c.vx *= 0.99;
+          c.rot += c.vrot * dt;
+          c.life -= dt * 0.28;
+          if (c.life <= 0 || c.y > h + 30) return false;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, c.life * 2);
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+          ctx.restore();
+          return true;
+        });
+
+        // Draw Coatl IN FRONT of wheel if z >= 0
+        if (coatlZ >= 0) {
+          drawIllustratedCoatl(ctx, coatlX, coatlY, heading, coatlScale, coatlAlpha, wheelState.coatlTrail, coatlFlare);
+        }
+
+        ctx.restore();
+        wheelState.rafId = requestAnimationFrame(frame);
+      };
+
+      wheelState.rafId = requestAnimationFrame(frame);
+    }
+
     // ==================== NAVIGATION & TV DISPLAY MODE ====================
     function switchTab(tabName) {
       state.activeTab = tabName;
@@ -1853,6 +3232,7 @@
       renderFeed();
       renderHouseManagement();
       renderStudentRoster();
+      if (wheelState.open) renderWheelBalancePanel();
       lucide.createIcons();
     }
 
@@ -1940,7 +3320,6 @@
       }
 
       if (isDark) {
-        // 4x2 Grid designed so all 8 Ron Clark houses fit neatly on a 16:9 TV screen
         listEl.className = "grid grid-cols-2 md:grid-cols-4 gap-4";
         listEl.innerHTML = sorted.map((h, idx) => {
           const pct = Math.max(5, Math.round((h.totalPoints / maxPts) * 100));
@@ -1969,7 +3348,6 @@
         return;
       }
 
-      // Standard Ranked List View
       listEl.className = "space-y-3.5";
       listEl.innerHTML = sorted.map((h, idx) => {
         const pct = Math.max(4, Math.round((h.totalPoints / maxPts) * 100));
@@ -2047,7 +3425,7 @@
                   ${escapeHtml(award.reason || "House Points")}
                 </p>
                 ${award.note ? `<p class="text-[11px] italic mt-0.5 ${isDark ? "text-slate-300" : "text-slate-600"}">"${escapeHtml(award.note)}"</p>` : ""}
-                <p class="text-[11px] mt-1 ${isDark ? "text-slate-400" : "text-slate-400"}">
+                <p class="text-[11px] mt-1 text-slate-400">
                   By <span class="font-semibold">${escapeHtml(teacher)}</span> • ${formatRelativeTime(ts)}
                 </p>
               </div>
@@ -2082,7 +3460,6 @@
               </div>
             </div>
 
-            <!-- Logo Upload / Remove Controls -->
             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
               <label class="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#00A8C6]/10 hover:bg-[#00A8C6]/20 text-[#007a91] text-xs font-bold cursor-pointer transition-colors">
                 <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
@@ -2096,7 +3473,6 @@
               ` : ""}
             </div>
 
-            <!-- Edit / Reset / Delete Controls -->
             <div class="flex items-center justify-between gap-1 pt-2 border-t border-slate-100">
               <button type="button" data-action="reset-house-points" data-house-id="${escapeHtml(h.id)}" class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors">
                 Reset Pts
@@ -2250,6 +3626,23 @@
         handleStudentLookup(document.getElementById("manual-id-input").value);
       });
 
+      // Quick Test Lookups
+      document.getElementById("demo-random-btn").addEventListener("click", () => {
+        if (state.students.length === 0) {
+          showToast("No Students Yet", "Add or import students first to test a random lookup.", "info");
+          return;
+        }
+        const rand = state.students[Math.floor(Math.random() * state.students.length)];
+        document.getElementById("manual-id-input").value = rand.studentId;
+        handleStudentLookup(rand.studentId);
+      });
+
+      document.getElementById("demo-unknown-btn").addEventListener("click", () => {
+        const fakeId = String(Math.floor(900000 + Math.random() * 99999));
+        document.getElementById("manual-id-input").value = fakeId;
+        handleStudentLookup(fakeId);
+      });
+
       // Live Student Name Search Autocomplete
       const nameSearchInput = document.getElementById("student-name-search-input");
       const nameSearchDropdown = document.getElementById("student-name-dropdown");
@@ -2261,9 +3654,7 @@
       });
 
       nameSearchInput.addEventListener("focus", (e) => {
-        if (e.target.value.trim()) {
-          renderNameSearchDropdown(e.target.value);
-        }
+        if (e.target.value.trim()) renderNameSearchDropdown(e.target.value);
       });
 
       nameSearchInput.addEventListener("keydown", (e) => {
@@ -2285,9 +3676,7 @@
         } else if (e.key === "Enter") {
           e.preventDefault();
           const chosen = state.nameSearchMatches[state.nameSearchActiveIndex] || state.nameSearchMatches[0];
-          if (chosen) {
-            selectStudentFromNameSearch(chosen.studentId);
-          }
+          if (chosen) selectStudentFromNameSearch(chosen.studentId);
         }
       });
 
@@ -2295,7 +3684,22 @@
         const optionBtn = e.target.closest(".name-search-option");
         if (!optionBtn) return;
         const studentId = optionBtn.dataset.studentId;
-        if (studentId) {
+        if (studentId) selectStudentFromNameSearch(studentId);
+      });
+
+      clearNameSearchBtn.addEventListener("click", () => {
+        nameSearchInput.value = "";
+        clearNameSearchBtn.classList.add("hidden");
+        closeNameSearchDropdown();
+        nameSearchInput.focus();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!nameSearchWrapper.contains(e.target)) {
+          closeNameSearchDropdown();
+        }
+      });
+
       // Camera scanner buttons & controls
       document.getElementById("start-camera-btn").addEventListener("click", () => startCameraScanner());
       document.getElementById("stop-camera-btn").addEventListener("click", stopCameraScanner);
@@ -2307,9 +3711,7 @@
 
       document.getElementById("camera-select").addEventListener("change", (e) => {
         scannerState.selectedDeviceId = e.target.value;
-        if (scannerState.running) {
-          startCameraScanner(scannerState.engine);
-        }
+        if (scannerState.running) startCameraScanner(scannerState.engine);
       });
 
       document.getElementById("camera-zoom-slider").addEventListener("input", async (e) => {
@@ -2337,6 +3739,61 @@
       // Clear / cancel student selection
       document.getElementById("clear-selected-student-btn").addEventListener("click", clearSelectedStudent);
       document.getElementById("cancel-quick-reg-btn").addEventListener("click", clearSelectedStudent);
+
+      // Spin House Wheel Triggers (Quick Register & Add/Edit Student Modal)
+      document.getElementById("qr-spin-wheel-btn").addEventListener("click", () => {
+        const first = document.getElementById("qr-student-first-name").value.trim();
+        const last = document.getElementById("qr-student-last-name").value.trim();
+        const section = document.getElementById("qr-student-section").value.trim();
+        openHouseWheelModal({
+          targetSelectId: "qr-student-house",
+          studentName: `${first} ${last}`.trim(),
+          studentSection: section,
+          excludeStudentId: null
+        });
+      });
+
+      document.getElementById("modal-spin-wheel-btn").addEventListener("click", () => {
+        const first = document.getElementById("modal-student-first-name").value.trim();
+        const last = document.getElementById("modal-student-last-name").value.trim();
+        const section = document.getElementById("modal-student-section").value.trim();
+        const origId = document.getElementById("modal-edit-original-id").value || null;
+        openHouseWheelModal({
+          targetSelectId: "modal-student-house",
+          studentName: `${first} ${last}`.trim(),
+          studentSection: section,
+          excludeStudentId: origId
+        });
+      });
+
+      // Cinematic House Wheel Modal Controls
+      document.getElementById("close-wheel-modal-btn").addEventListener("click", closeHouseWheelModal);
+      document.getElementById("wheel-spin-btn").addEventListener("click", triggerWheelSpin);
+      document.getElementById("wheel-spin-again-btn").addEventListener("click", () => {
+        resetWheelToIdle();
+        triggerWheelSpin();
+      });
+      document.getElementById("wheel-confirm-btn").addEventListener("click", () => {
+        if (wheelState.winnerHouse && wheelState.targetSelectId) {
+          const sel = document.getElementById(wheelState.targetSelectId);
+          if (sel) sel.value = wheelState.winnerHouse.id;
+          showToast("House Selected!", `${wheelState.winnerHouse.name} assigned in form.`);
+        }
+        closeHouseWheelModal();
+      });
+
+      document.getElementById("wheel-sound-toggle-btn").addEventListener("click", () => {
+        wheelState.soundEnabled = !wheelState.soundEnabled;
+        const label = document.getElementById("wheel-sound-label");
+        label.textContent = wheelState.soundEnabled ? "Sound On" : "Muted";
+      });
+
+      document.querySelectorAll(".wheel-balance-mode-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          wheelState.balanceMode = btn.dataset.balanceMode;
+          renderWheelBalancePanel();
+        });
+      });
 
       // Quick Register Student submit
       document.getElementById("quick-register-form").addEventListener("submit", async (e) => {
@@ -2432,7 +3889,7 @@
         lucide.createIcons();
       });
 
-      // Delegated Student Table actions (Edit / Delete)
+      // Delegated Student Table actions
       document.getElementById("student-roster-tbody").addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-action]");
         if (!btn) return;
@@ -2452,7 +3909,7 @@
         }
       });
 
-      // Delegated House Grid actions (Edit / Delete / Reset Points / Remove Logo)
+      // Delegated House Grid actions
       const houseGrid = document.getElementById("house-settings-grid");
       houseGrid.addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-action]");
@@ -2489,9 +3946,7 @@
         const file = input.files?.[0];
         const houseId = input.dataset.houseId;
         input.value = "";
-        if (file && houseId) {
-          uploadHouseLogo(houseId, file);
-        }
+        if (file && houseId) uploadHouseLogo(houseId, file);
       });
 
       // Add / Edit Student Modal
@@ -2581,7 +4036,7 @@
         URL.revokeObjectURL(url);
       });
 
-      // CSV File Upload & Batch Import (Accent-insensitive house matching)
+      // CSV File Upload & Batch Import
       document.getElementById("csv-file-input").addEventListener("change", (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -2661,7 +4116,6 @@
 
       lucide.createIcons();
 
-      // Handle redirect sign-in result if popup fell back to redirect
       try {
         await getRedirectResult(auth);
       } catch (err) {
