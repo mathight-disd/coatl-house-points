@@ -3254,325 +3254,376 @@
       ctx.restore();
     }
 
-    function spawnCoatlMagicParticle(x, y, burst = false, vortex = false) {
-      const colors = vortex
-        ? ["#38bdf8", "#00A8C6", "#e0f2fe", "#0ea5e9"]
-        : burst
-          ? ["#38bdf8", "#f97316", "#ef4444", "#F5B700"]
-          : ["#38bdf8", "#00A8C6", "#F5B700", "#e0f2fe"];
-      wheelState.particles.push({
-        x: x + (Math.random() - 0.5) * (vortex ? 22 : 12),
-        y: y + (Math.random() - 0.5) * (vortex ? 22 : 12),
-        vx: (Math.random() - 0.5) * (burst ? 190 : 55),
-        vy: (Math.random() - 0.5) * (burst ? 190 : 55),
-        size: burst ? 3.5 + Math.random() * 4 : 2 + Math.random() * 3.2,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        life: 1,
-        decay: burst ? 1.3 : 1.9,
-        isFeather: Math.random() < 0.18
-      });
-    }
+    // Fixed-distance spine solver so the Coatl always has a sleek, continuous dragon body (never clumping)
+    function updateCoatlSpine(headX, headY, scale, dt, waveAmp = 0.25) {
+      const nodeCount = 26;
+      const segLen = Math.max(4, 10.5 * scale);
 
-    function drawHouseWheel(ctx, cx, cy, radius, angle, glowIntensity = 0) {
-      const houses = getWheelHouses();
-      const n = houses.length;
-      if (n === 0) return;
-      const sliceAngle = (Math.PI * 2) / n;
-
-      ctx.save();
-      ctx.translate(cx, cy);
-
-      // Outer Energy Glow Ring
-      if (glowIntensity > 0.05) {
-        ctx.save();
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 24 + glowIntensity * 32;
-        ctx.strokeStyle = `rgba(56, 189, 248, ${0.4 + glowIntensity * 0.6})`;
-        ctx.lineWidth = 4 + glowIntensity * 5;
-        ctx.beginPath();
-        ctx.arc(0, 0, radius + 7, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+      if (wheelState.coatlTrail.length !== nodeCount) {
+        wheelState.coatlTrail = [];
+        for (let i = 0; i < nodeCount; i++) {
+          wheelState.coatlTrail.push({ x: headX - i * segLen, y: headY });
+        }
+        return 0;
       }
 
-      // Rotating Wheel Slices
+      const prevHeadX = wheelState.coatlTrail[0].x;
+      const prevHeadY = wheelState.coatlTrail[0].y;
+      wheelState.coatlTrail[0].x = headX;
+      wheelState.coatlTrail[0].y = headY;
+
+      for (let i = 1; i < nodeCount; i++) {
+        const prev = wheelState.coatlTrail[i - 1];
+        const curr = wheelState.coatlTrail[i];
+        let dx = curr.x - prev.x;
+        let dy = curr.y - prev.y;
+        const dist = Math.hypot(dx, dy) || 0.0001;
+        dx /= dist;
+        dy /= dist;
+
+        // Subtle serpentine swimming undulation perpendicular to the spine
+        const wave = Math.sin(wheelState.elapsed * 9.5 - i * 0.48) * waveAmp * (i / nodeCount) * 4.5 * scale;
+        const nx = -dy;
+        const ny = dx;
+
+        curr.x = prev.x + dx * segLen + nx * wave * dt * 18;
+        curr.y = prev.y + dy * segLen + ny * wave * dt * 18;
+
+        // Re-enforce exact segment length after wave offset
+        const fdx = curr.x - prev.x;
+        const fdy = curr.y - prev.y;
+        const fdist = Math.hypot(fdx, fdy) || 0.0001;
+        curr.x = prev.x + (fdx / fdist) * segLen;
+        curr.y = prev.y + (fdy / fdist) * segLen;
+      }
+
+      const vx = headX - prevHeadX;
+      const vy = headY - prevHeadY;
+      if (Math.hypot(vx, vy) > 0.35) {
+        return Math.atan2(vy, vx);
+      }
+      const neck = wheelState.coatlTrail[2];
+      return Math.atan2(headY - neck.y, headX - neck.x);
+    }
+
+    function drawCoatlLeg(ctx, x, y, angle, scale, flip, fillColor, swingOffset = 0) {
       ctx.save();
+      ctx.translate(x, y);
       ctx.rotate(angle);
-      for (let i = 0; i < n; i++) {
-        const h = houses[i];
-        const startA = i * sliceAngle;
-        const endA = startA + sliceAngle;
+      ctx.scale(scale, scale * flip);
 
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, radius, startA, endA);
-        ctx.closePath();
-        ctx.fillStyle = h.color || "#12234B";
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "#ffffff";
-        ctx.stroke();
+      const swing = Math.sin(wheelState.elapsed * 9 + swingOffset) * 0.16;
+      ctx.rotate(0.45 + swing);
 
-        // Slice Label & Crest
-        ctx.save();
-        ctx.rotate(startA + sliceAngle / 2);
-        ctx.textAlign = "right";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `800 ${Math.max(10, Math.round(radius * 0.088))}px Inter, sans-serif`;
-        ctx.shadowColor = "rgba(0,0,0,0.55)";
-        ctx.shadowBlur = 4;
-        ctx.fillText(h.name, radius * 0.88, 0);
-
-        const img = wheelState.houseImages.get(h.id);
-        if (img && img.complete && img.naturalWidth > 0) {
-          const logoSize = radius * 0.19;
-          ctx.drawImage(img, radius * 0.34, -logoSize / 2, logoSize, logoSize);
-        } else {
-          ctx.font = `${Math.round(radius * 0.14)}px sans-serif`;
-          ctx.textAlign = "center";
-          ctx.fillText(h.icon || "🏫", radius * 0.44, 0);
-        }
-        ctx.restore();
-      }
-
-      // Metallic Rim & Pegs
+      // Muscular upper & lower dragon leg tucked in flight
+      ctx.fillStyle = fillColor;
+      ctx.strokeStyle = "#0b152e";
+      ctx.lineWidth = 2.0;
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = "#F5B700";
-      ctx.stroke();
-
-      for (let i = 0; i < n; i++) {
-        const a = i * sliceAngle;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * radius, Math.sin(a) * radius, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffffff";
-        ctx.fill();
-        ctx.strokeStyle = "#12234B";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      }
-
-      // Energy Cracks Radiating from Hub during Roar Charge
-      if (glowIntensity > 0.15) {
-        ctx.strokeStyle = `rgba(245, 183, 0, ${glowIntensity})`;
-        ctx.lineWidth = 2 + glowIntensity * 2.5;
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 14;
-        for (let c = 0; c < 6; c++) {
-          const ca = (c / 6) * Math.PI * 2 + 0.3;
-          const len = radius * 0.22 + glowIntensity * radius * 0.62;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(Math.cos(ca) * len * 0.5 + Math.sin(ca) * 7, Math.sin(ca) * len * 0.5 - Math.cos(ca) * 7);
-          ctx.lineTo(Math.cos(ca) * len, Math.sin(ca) * len);
-          ctx.stroke();
-        }
-      }
-
-      ctx.restore();
-
-      // Center Hub Medallion
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.18, 0, Math.PI * 2);
-      ctx.fillStyle = "#12234B";
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#F5B700";
-      ctx.stroke();
-
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = `900 ${Math.round(radius * 0.085)}px Inter, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("COATLS", 0, 1);
-
-      // Top Pointer Triangle
-      ctx.beginPath();
-      ctx.moveTo(0, -radius + 10);
-      ctx.lineTo(-13, -radius - 14);
-      ctx.lineTo(13, -radius - 14);
+      ctx.moveTo(-4, 0);
+      ctx.quadraticCurveTo(-11, 10, -4, 21);
+      ctx.quadraticCurveTo(3, 27, 11, 25);
+      ctx.quadraticCurveTo(13, 20, 6, 17);
+      ctx.quadraticCurveTo(5, 9, 6, 0);
       ctx.closePath();
-      ctx.fillStyle = "#C42126";
       ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = "#FFFFFF";
       ctx.stroke();
+
+      // Three sharp white dragon claws
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0b152e";
+      ctx.lineWidth = 1.2;
+      const claws = [
+        { ox: 7, oy: 20, tx: 16, ty: 20 },
+        { ox: 8, oy: 23, tx: 17, ty: 26 },
+        { ox: 4, oy: 25, tx: 12, ty: 31 }
+      ];
+      claws.forEach(cl => {
+        ctx.beginPath();
+        ctx.moveTo(cl.ox - 2, cl.oy - 1.5);
+        ctx.lineTo(cl.tx, cl.ty);
+        ctx.lineTo(cl.ox + 1.5, cl.oy + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
 
       ctx.restore();
     }
 
-    function drawIllustratedCoatl(ctx, headX, headY, heading, scale, alpha, trailPoints, opts = {}) {
+    function drawIllustratedCoatl(ctx, headX, headY, heading, scale, alpha, spine, opts = {}) {
       const { eyeFlare = 0, sonicBoost = 0, roarAmount = 0 } = opts;
+      if (!spine || spine.length < 4) return;
+
+      const total = spine.length;
+      // Keep the Coatl upright (crest on top, cream belly on bottom) whether flying left or right
+      const flip = Math.cos(heading) < 0 ? -1 : 1;
+
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-      // 0. Glowing Blue & Gold Energy Ribbons / Blazing Afterburner Streaks
-      if (trailPoints.length > 4) {
-        ctx.save();
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
+      // Precompute tangents, normals, and smooth muscular body thickness along the spine
+      const segData = [];
+      for (let i = 0; i < total; i++) {
+        const p = spine[i];
+        const prev = spine[Math.max(0, i - 1)];
+        const next = spine[Math.min(total - 1, i + 1)];
+        const ang = Math.atan2(prev.y - next.y, prev.x - next.x);
+        const t = i / (total - 1);
+
+        // Smooth dragon taper: sleek neck -> muscular chest -> graceful tapering tail
+        let r;
+        if (t < 0.14) {
+          r = 10.5 + (t / 0.14) * 5.2;
+        } else {
+          r = 15.7 * Math.pow(1 - (t - 0.14) / 0.86, 0.82) + 2.2;
+        }
+        r *= scale;
+
+        // Dorsal normal points "up" relative to flight direction, ventral points "down"
+        const nx = Math.sin(ang) * flip;
+        const ny = -Math.cos(ang) * flip;
+
+        segData.push({
+          x: p.x,
+          y: p.y,
+          ang,
+          r,
+          topX: p.x + nx * r,
+          topY: p.y + ny * r,
+          botX: p.x - nx * r,
+          botY: p.y - ny * r,
+          nx,
+          ny
+        });
+      }
+
+      // 0. Glowing Blue & Fiery-Orange Speed / Afterburner Ribbons
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      segData.forEach((s, i) => {
+        const wave = Math.sin(wheelState.elapsed * 13 + i * 0.5) * 4.5 * scale;
+        const px = s.x + s.nx * (s.r * 0.9 + wave);
+        const py = s.y + s.ny * (s.r * 0.9 + wave);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(56, 189, 248, 0.92)" : "rgba(0, 168, 198, 0.48)";
+      ctx.lineWidth = (3.5 + sonicBoost * 8.5) * scale;
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14 + sonicBoost * 18;
+      ctx.stroke();
+
+      if (sonicBoost > 0.1 || wheelState.stage === "spinning") {
         ctx.beginPath();
-        trailPoints.forEach((p, i) => {
-          const wave = Math.sin(wheelState.elapsed * 12 + i * 0.6) * 4 * scale;
-          if (i === 0) ctx.moveTo(p.x, p.y + wave);
-          else ctx.lineTo(p.x, p.y + wave);
+        segData.forEach((s, i) => {
+          const wave = Math.cos(wheelState.elapsed * 15 + i * 0.45) * 5.5 * scale;
+          const px = s.x - s.nx * (s.r * 0.85 + wave);
+          const py = s.y - s.ny * (s.r * 0.85 + wave);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         });
-        ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(56, 189, 248, 0.9)" : "rgba(0, 168, 198, 0.5)";
-        ctx.lineWidth = (4 + sonicBoost * 8) * scale;
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 14 + sonicBoost * 16;
+        ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(249, 115, 22, 0.95)" : "rgba(245, 183, 0, 0.42)";
+        ctx.lineWidth = (2.5 + sonicBoost * 6.5) * scale;
+        ctx.shadowColor = "#f97316";
+        ctx.shadowBlur = 14 + sonicBoost * 20;
         ctx.stroke();
+      }
+      ctx.restore();
 
-        if (sonicBoost > 0.1 || wheelState.stage === "spinning") {
-          ctx.beginPath();
-          trailPoints.forEach((p, i) => {
-            const wave = Math.cos(wheelState.elapsed * 14 + i * 0.5) * 6 * scale;
-            if (i === 0) ctx.moveTo(p.x, p.y + wave);
-            else ctx.lineTo(p.x, p.y + wave);
-          });
-          ctx.strokeStyle = sonicBoost > 0.2 ? "rgba(249, 115, 22, 0.92)" : "rgba(245, 183, 0, 0.45)";
-          ctx.lineWidth = (2.5 + sonicBoost * 6) * scale;
-          ctx.shadowColor = "#f97316";
-          ctx.shadowBlur = 12 + sonicBoost * 18;
-          ctx.stroke();
-        }
-        ctx.restore();
+      // 1. Far-side Dragon Legs (darker crimson for 3D depth)
+      if (segData[5] && segData[15]) {
+        drawCoatlLeg(ctx, segData[5].botX - segData[5].nx * 2, segData[5].botY - segData[5].ny * 2, segData[5].ang, scale * 0.92, flip, "#991b1b", 2.4);
+        drawCoatlLeg(ctx, segData[15].botX - segData[15].nx * 2, segData[15].botY - segData[15].ny * 2, segData[15].ang, scale * 0.84, flip, "#991b1b", 4.1);
       }
 
-      // 1. Articulated Turquoise-Blue & Crimson Aztec Body
-      if (trailPoints.length > 2) {
-        const total = trailPoints.length;
+      // 2. Continuous Jagged Crimson Dorsal Ridge (Along the Spine Back)
+      ctx.save();
+      ctx.fillStyle = "#C42126";
+      ctx.strokeStyle = "#0b152e";
+      ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(segData[2].topX, segData[2].topY);
+      for (let i = 2; i < total - 3; i++) {
+        const s = segData[i];
+        const next = segData[i + 1];
+        const spikeH = (i % 2 === 0 ? 0.68 : 0.52) * s.r;
+        const midX = (s.topX + next.topX) * 0.5 + s.nx * spikeH;
+        const midY = (s.topY + next.topY) * 0.5 + s.ny * spikeH;
+        ctx.lineTo(midX, midY);
+        ctx.lineTo(next.topX, next.topY);
+      }
+      for (let i = total - 3; i >= 2; i--) {
+        ctx.lineTo(segData[i].x, segData[i].y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
 
-        // Feathered Tail Fan
-        const tailTip = trailPoints[total - 1];
-        const tailPrev = trailPoints[Math.max(0, total - 3)];
-        const tailAng = Math.atan2(tailTip.y - tailPrev.y, tailTip.x - tailPrev.x);
+      // 3. Lush Feathered Tail Fan (Turquoise, Cyan & Crimson Plumes)
+      const tailEnd = segData[total - 1];
+      const tailAng = tailEnd.ang + Math.PI;
+      ctx.save();
+      ctx.translate(tailEnd.x, tailEnd.y);
+      ctx.rotate(tailAng);
+      const tailPlumes = [
+        { a: -0.68, l: 24, w: 4.2, c: "#0369a1" },
+        { a: -0.40, l: 31, w: 4.8, c: "#0ea5e9" },
+        { a: -0.15, l: 35, w: 5.2, c: "#38bdf8" },
+        { a: 0.0, l: 38, w: 5.4, c: "#C42126" },
+        { a: 0.15, l: 35, w: 5.2, c: "#38bdf8" },
+        { a: 0.40, l: 31, w: 4.8, c: "#0ea5e9" },
+        { a: 0.68, l: 24, w: 4.2, c: "#0369a1" }
+      ];
+      tailPlumes.forEach(pl => {
         ctx.save();
-        ctx.translate(tailTip.x, tailTip.y);
-        ctx.rotate(tailAng);
-        const tailPlumes = [
-          { a: -0.55, l: 22, c: "#0284c7" },
-          { a: -0.25, l: 27, c: "#38bdf8" },
-          { a: 0, l: 30, c: "#C42126" },
-          { a: 0.25, l: 27, c: "#38bdf8" },
-          { a: 0.55, l: 22, c: "#0284c7" }
-        ];
-        tailPlumes.forEach(pl => {
-          ctx.save();
-          ctx.rotate(pl.a);
-          ctx.fillStyle = pl.c;
-          ctx.strokeStyle = "#0b152e";
-          ctx.lineWidth = 1.4 * scale;
-          ctx.beginPath();
-          ctx.ellipse(pl.l * 0.5 * scale, 0, pl.l * 0.55 * scale, 4.2 * scale, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        });
+        ctx.rotate(pl.a);
+        ctx.fillStyle = pl.c;
+        ctx.strokeStyle = "#0b152e";
+        ctx.lineWidth = Math.max(1.1, 1.5 * scale);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(pl.l * 0.48 * scale, -pl.w * scale, pl.l * scale, 0);
+        ctx.quadraticCurveTo(pl.l * 0.48 * scale, pl.w * scale, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
+      });
+      ctx.restore();
 
-        // Body Segments
-        for (let i = total - 1; i >= 1; i--) {
-          const p = trailPoints[i];
-          const prev = trailPoints[Math.max(0, i - 1)];
-          const segAng = Math.atan2(prev.y - p.y, prev.x - p.x);
-          const t = i / total;
-          const segR = Math.max(3, (1 - t * 0.72) * 15.5 * scale);
-
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(segAng);
-
-          // Clawed Dragon Legs
-          if (i === 5 || i === 14) {
-            const legSwing = Math.sin(wheelState.elapsed * 10 + i) * 0.25;
-            ctx.save();
-            ctx.rotate(0.55 + legSwing);
-            ctx.fillStyle = "#C42126";
-            ctx.strokeStyle = "#0b152e";
-            ctx.lineWidth = 1.5 * scale;
-            ctx.beginPath();
-            ctx.ellipse(0, segR * 1.15, 4.2 * scale, 9.5 * scale, 0.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = "#FFFFFF";
-            for (let cl = -1; cl <= 1; cl++) {
-              ctx.beginPath();
-              ctx.moveTo((cl * 2.5 - 1) * scale, segR * 1.75);
-              ctx.lineTo((cl * 3.2) * scale, segR * 2.15);
-              ctx.lineTo((cl * 2.5 + 1.5) * scale, segR * 1.75);
-              ctx.closePath();
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-
-          // Spiky Dorsal Ridge
-          if (i % 2 === 1 && i < total - 2) {
-            ctx.fillStyle = "#C42126";
-            ctx.strokeStyle = "#0b152e";
-            ctx.lineWidth = 1.2 * scale;
-            ctx.beginPath();
-            ctx.moveTo(-4 * scale, -segR * 0.85);
-            ctx.lineTo(1 * scale, -segR * 1.55);
-            ctx.lineTo(5 * scale, -segR * 0.85);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          }
-
-          // Cream Underbelly
-          ctx.fillStyle = "#f1e8d6";
-          ctx.beginPath();
-          ctx.arc(0, segR * 0.28, segR * 0.88, 0, Math.PI);
-          ctx.fill();
-
-          // Turquoise-Blue Segment
-          ctx.beginPath();
-          ctx.arc(0, 0, segR, 0, Math.PI * 2);
-          ctx.fillStyle = i % 2 === 0 ? "#0284c7" : "#0ea5e9";
-          ctx.fill();
-          ctx.lineWidth = Math.max(1, 1.5 * scale);
-          ctx.strokeStyle = "#0b152e";
-          ctx.stroke();
-
-          // Aztec Diamond Flank Motif / Glowing Cyan Chest Runes
-          if (i % 2 === 0 && segR > 5.5) {
-            const dSize = segR * 0.56;
-            ctx.beginPath();
-            ctx.moveTo(dSize, 0);
-            ctx.lineTo(0, -dSize * 0.85);
-            ctx.lineTo(-dSize, 0);
-            ctx.lineTo(0, dSize * 0.85);
-            ctx.closePath();
-            if (eyeFlare > 0.2 && i <= 8) {
-              ctx.fillStyle = "#38bdf8";
-              ctx.shadowColor = "#38bdf8";
-              ctx.shadowBlur = 12 * eyeFlare;
-              ctx.fill();
-              ctx.strokeStyle = "#e0f2fe";
-              ctx.lineWidth = 1.4 * scale;
-              ctx.stroke();
-              ctx.shadowBlur = 0;
-            } else {
-              ctx.fillStyle = "#C42126";
-              ctx.fill();
-              ctx.strokeStyle = "#38bdf8";
-              ctx.lineWidth = 1.1 * scale;
-              ctx.stroke();
-            }
-          }
-
-          ctx.restore();
+      // 4. Smooth Continuous Serpentine Body Ribbon (No Overlapping Circles!)
+      const traceBodyPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(segData[0].topX, segData[0].topY);
+        for (let i = 1; i < total; i++) {
+          const prev = segData[i - 1];
+          const curr = segData[i];
+          const mx = (prev.topX + curr.topX) * 0.5;
+          const my = (prev.topY + curr.topY) * 0.5;
+          ctx.quadraticCurveTo(prev.topX, prev.topY, mx, my);
         }
+        ctx.lineTo(segData[total - 1].x, segData[total - 1].y);
+        for (let i = total - 2; i >= 0; i--) {
+          const next = segData[i + 1];
+          const curr = segData[i];
+          const mx = (next.botX + curr.botX) * 0.5;
+          const my = (next.botY + curr.botY) * 0.5;
+          ctx.quadraticCurveTo(next.botX, next.botY, mx, my);
+        }
+        ctx.closePath();
+      };
+
+      // Base vibrant turquoise-blue body fill
+      ctx.save();
+      traceBodyPath();
+      ctx.fillStyle = "#0284c7";
+      ctx.fill();
+
+      // Clip interior markings cleanly inside the smooth dragon body
+      ctx.clip();
+
+      // Upper turquoise highlight band along dorsal flank
+      ctx.beginPath();
+      ctx.moveTo(segData[0].topX, segData[0].topY);
+      for (let i = 1; i < total; i++) {
+        ctx.lineTo(segData[i].topX, segData[i].topY);
+      }
+      for (let i = total - 1; i >= 0; i--) {
+        const s = segData[i];
+        ctx.lineTo(s.x + s.nx * (s.r * 0.15), s.y + s.ny * (s.r * 0.15));
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#0ea5e9";
+      ctx.fill();
+
+      // Smooth Continuous Cream/Gold Armored Underbelly
+      ctx.beginPath();
+      ctx.moveTo(segData[0].x - segData[0].nx * (segData[0].r * 0.22), segData[0].y - segData[0].ny * (segData[0].r * 0.22));
+      for (let i = 1; i < total; i++) {
+        const s = segData[i];
+        ctx.lineTo(s.x - s.nx * (s.r * 0.24), s.y - s.ny * (s.r * 0.24));
+      }
+      for (let i = total - 1; i >= 0; i--) {
+        ctx.lineTo(segData[i].botX, segData[i].botY);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#f4e6c8";
+      ctx.fill();
+
+      // Crisp Belly Plate Dividers
+      ctx.strokeStyle = "#926c44";
+      ctx.lineWidth = Math.max(1, 1.3 * scale);
+      for (let i = 1; i < total - 2; i++) {
+        const s = segData[i];
+        ctx.beginPath();
+        ctx.moveTo(s.x - s.nx * (s.r * 0.24), s.y - s.ny * (s.r * 0.24));
+        ctx.lineTo(s.botX, s.botY);
+        ctx.stroke();
       }
 
-      // 2. Fierce Crimson Feathered Coatl Head
+      // Bold Aztec Crimson Diamond Flank Patterns (Ignite into Glowing Cyan Runes During Roar Charge)
+      for (let i = 2; i < total - 3; i += 2) {
+        const s = segData[i];
+        const dSize = s.r * 0.46;
+        if (dSize < 2.2) continue;
+
+        ctx.save();
+        ctx.translate(s.x + s.nx * (s.r * 0.24), s.y + s.ny * (s.r * 0.24));
+        ctx.rotate(s.ang);
+
+        ctx.beginPath();
+        ctx.moveTo(dSize * 1.15, 0);
+        ctx.lineTo(0, -dSize * 0.72);
+        ctx.lineTo(-dSize * 1.15, 0);
+        ctx.lineTo(0, dSize * 0.72);
+        ctx.closePath();
+
+        if (eyeFlare > 0.2 && i <= 12) {
+          ctx.fillStyle = "#38bdf8";
+          ctx.shadowColor = "#38bdf8";
+          ctx.shadowBlur = 14 * eyeFlare;
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = Math.max(1, 1.5 * scale);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#C42126";
+          ctx.fill();
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = Math.max(1, 1.3 * scale);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore(); // End body clip
+
+      // Crisp continuous outer ink outline around the entire serpentine body
+      ctx.save();
+      traceBodyPath();
+      ctx.strokeStyle = "#0b152e";
+      ctx.lineWidth = Math.max(1.6, 2.5 * scale);
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. Near-side Muscular Crimson Dragon Legs (Foreground)
+      if (segData[4] && segData[14]) {
+        drawCoatlLeg(ctx, segData[4].botX + segData[4].nx * 3, segData[4].botY + segData[4].ny * 3, segData[4].ang, scale * 1.0, flip, "#C42126", 0);
+        drawCoatlLeg(ctx, segData[14].botX + segData[14].nx * 3, segData[14].botY + segData[14].ny * 3, segData[14].ang, scale * 0.9, flip, "#C42126", 1.8);
+      }
+
+      // 6. Heroic Video-Matched Coatl Dragon Head (Always Upright!)
+      ctx.save();
       ctx.translate(headX, headY);
       ctx.rotate(heading);
-      ctx.scale(scale, scale);
+      ctx.scale(scale * 1.28, scale * 1.28 * flip);
 
       if (sonicBoost > 0.05) {
         ctx.shadowColor = "#f97316";
@@ -3582,13 +3633,15 @@
         ctx.shadowBlur = 12 + eyeFlare * 18;
       }
 
+      // Swept-back Lush Turquoise & Royal-Blue Feather Mane / Crest
       const flare = Math.max(eyeFlare, sonicBoost);
       const crestFeathers = [
-        { ang: -2.55 - flare * 0.18, len: 28 + flare * 11, col: "#0284c7" },
-        { ang: -2.25 - flare * 0.14, len: 33 + flare * 13, col: "#38bdf8" },
-        { ang: -1.92 - flare * 0.08, len: 30 + flare * 11, col: "#00A8C6" },
-        { ang: -1.6, len: 24 + flare * 8, col: "#0284c7" },
-        { ang: 2.38 + flare * 0.18, len: 22 + flare * 8, col: "#38bdf8" }
+        { ang: -2.68 - flare * 0.14, len: 30 + flare * 9, w: 5.2, col: "#0369a1" },
+        { ang: -2.42 - flare * 0.12, len: 37 + flare * 12, w: 5.8, col: "#0ea5e9" },
+        { ang: -2.14 - flare * 0.08, len: 35 + flare * 11, w: 5.5, col: "#38bdf8" },
+        { ang: -1.86 - flare * 0.05, len: 30 + flare * 9, w: 5.0, col: "#0284c7" },
+        { ang: -1.58, len: 24 + flare * 6, w: 4.6, col: "#38bdf8" },
+        { ang: 2.48 + flare * 0.12, len: 22 + flare * 6, w: 4.5, col: "#0ea5e9" }
       ];
       crestFeathers.forEach(f => {
         ctx.save();
@@ -3597,146 +3650,188 @@
         ctx.strokeStyle = "#0b152e";
         ctx.lineWidth = 1.7;
         ctx.beginPath();
-        ctx.ellipse(f.len * 0.46, 0, f.len * 0.52, 4.8, 0, 0, Math.PI * 2);
+        ctx.moveTo(-2, 0);
+        ctx.quadraticCurveTo(f.len * 0.45, -f.w, f.len, 0);
+        ctx.quadraticCurveTo(f.len * 0.45, f.w, -2, 0);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
         ctx.restore();
       });
 
       ctx.shadowBlur = 0;
-      const jawDrop = roarAmount * 7;
+      const jawDrop = 3 + roarAmount * 8.5;
 
-      // Curling Bright-Blue Tongue
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 3.2;
+      // Long Wavy Bright-Blue Dragon Tongue
+      ctx.strokeStyle = "#0b152e";
+      ctx.lineWidth = 5.4;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(16, 4 + jawDrop * 0.4);
-      ctx.quadraticCurveTo(28, 10 + jawDrop, 37, 2 + Math.sin(wheelState.elapsed * 18) * 3);
+      ctx.moveTo(14, 4 + jawDrop * 0.35);
+      ctx.bezierCurveTo(25, 11 + jawDrop * 0.8, 32, 3 + jawDrop * 0.4, 42, 7 + Math.sin(wheelState.elapsed * 18) * 3.5);
       ctx.stroke();
 
-      // Inner Mouth
-      ctx.fillStyle = "#450a0a";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // Dark Roaring Inner Mouth
+      ctx.fillStyle = "#3b0a0a";
       ctx.beginPath();
-      ctx.moveTo(2, 2);
-      ctx.lineTo(22, 2);
-      ctx.lineTo(18, 9 + jawDrop);
-      ctx.lineTo(0, 7 + jawDrop * 0.5);
+      ctx.moveTo(-2, 1);
+      ctx.lineTo(24, 1);
+      ctx.lineTo(19, 10 + jawDrop);
+      ctx.lineTo(-3, 7 + jawDrop * 0.4);
       ctx.closePath();
       ctx.fill();
 
-      // Gold Lower Jaw
+      // Golden-Tan Lower Jaw
       ctx.fillStyle = "#e2a43b";
       ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.9;
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.moveTo(-6, 5);
-      ctx.quadraticCurveTo(10, 15 + jawDrop, 23, 8 + jawDrop);
-      ctx.lineTo(15, 3 + jawDrop * 0.6);
+      ctx.moveTo(-9, 5);
+      ctx.quadraticCurveTo(9, 17 + jawDrop, 24, 9 + jawDrop);
+      ctx.lineTo(18, 4 + jawDrop * 0.65);
+      ctx.quadraticCurveTo(6, 9 + jawDrop * 0.55, -5, 3);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Fangs
-      ctx.fillStyle = "#FFFFFF";
+      // Lower Fang
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0b152e";
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(15, 1);
-      ctx.lineTo(18, 8);
-      ctx.lineTo(12, 3);
+      ctx.moveTo(15, 6 + jawDrop * 0.7);
+      ctx.lineTo(18, 0.5 + jawDrop * 0.55);
+      ctx.lineTo(20, 6.5 + jawDrop * 0.7);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
+      // Upper Fangs
       ctx.beginPath();
-      ctx.moveTo(7, 2);
-      ctx.lineTo(9, 7);
-      ctx.lineTo(5, 3);
+      ctx.moveTo(16, 1.5);
+      ctx.lineTo(19.5, 9);
+      ctx.lineTo(13, 3);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
-      // Crimson Head
+      ctx.beginPath();
+      ctx.moveTo(8, 2);
+      ctx.lineTo(10.5, 7.5);
+      ctx.lineTo(5.5, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sculpted Crimson Dragon Upper Head & Snout
       ctx.fillStyle = "#C42126";
       ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.moveTo(-15, -8);
-      ctx.quadraticCurveTo(2, -17, 19, -8);
-      ctx.quadraticCurveTo(28, -2, 23, 4);
-      ctx.lineTo(4, 4);
-      ctx.quadraticCurveTo(-13, 6, -15, -8);
+      ctx.moveTo(-16, -7);
+      ctx.quadraticCurveTo(-4, -18, 10, -13);
+      ctx.quadraticCurveTo(18, -11, 25, -7);
+      ctx.quadraticCurveTo(31, -3, 27, 3);
+      ctx.quadraticCurveTo(18, 5.5, 7, 3.5);
+      ctx.quadraticCurveTo(-8, 6.5, -16, -7);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Nostril
+      // Snout Highlight & Flared Nostril
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.ellipse(15, -7.5, 6.5, 2.2, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = "#450a0a";
       ctx.beginPath();
-      ctx.ellipse(20, -3, 2, 1.1, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(23.5, -3.5, 2.3, 1.2, -0.35, 0, Math.PI * 2);
       ctx.fill();
 
-      // Emerald Eye
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.ellipse(3.5, -5.5, 5.8, 4.4, -0.15, 0, Math.PI * 2);
-      ctx.fill();
+      // Fierce Emerald-Green Dragon Eye
+      ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-2, -7.5);
+      ctx.quadraticCurveTo(4.5, -12.5, 11.5, -6.5);
+      ctx.quadraticCurveTo(5.5, -1, -2, -5.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
+      // Emerald Iris & Sharp Pupil
       ctx.fillStyle = eyeFlare > 0.15 ? "#4ade80" : "#16a34a";
       ctx.beginPath();
-      ctx.arc(4.8, -5.5, 3.1, 0, Math.PI * 2);
+      ctx.arc(5.5, -6.2, 3.2, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(5.4, -5.5, 1.3, 0, Math.PI * 2);
+      ctx.arc(6.2, -6.2, 1.4, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#FFFFFF";
+      ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(6.1, -6.5, 1.0, 0, Math.PI * 2);
+      ctx.arc(7.0, -7.2, 1.0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Horizontal Emerald-Green Eye Lens Flare
+      // Fierce Angled Brow Ridge
+      ctx.strokeStyle = "#0b152e";
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-3.5, -9.2);
+      ctx.lineTo(12, -7.2);
+      ctx.stroke();
+
+      // Cinematic Horizontal Emerald-Green Eye Lens Flare
       if (eyeFlare > 0.05) {
         ctx.save();
-        ctx.translate(4.8, -5.5);
-        const flareW = 48 + eyeFlare * 75;
+        ctx.translate(5.5, -6.2);
+        const flareW = 55 + eyeFlare * 85;
         const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
         grad.addColorStop(0, "rgba(74, 222, 128, 0)");
-        grad.addColorStop(0.45, `rgba(74, 222, 128, ${eyeFlare * 0.9})`);
+        grad.addColorStop(0.45, `rgba(74, 222, 128, ${eyeFlare * 0.92})`);
         grad.addColorStop(0.5, `rgba(255, 255, 255, ${eyeFlare})`);
-        grad.addColorStop(0.55, `rgba(74, 222, 128, ${eyeFlare * 0.9})`);
+        grad.addColorStop(0.55, `rgba(74, 222, 128, ${eyeFlare * 0.92})`);
         grad.addColorStop(1, "rgba(74, 222, 128, 0)");
 
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.ellipse(0, 0, flareW, 2.2 + eyeFlare * 2.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, flareW, 2.4 + eyeFlare * 2.8, 0, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = `rgba(187, 247, 208, ${eyeFlare})`;
         ctx.shadowColor = "#22c55e";
-        ctx.shadowBlur = 18;
+        ctx.shadowBlur = 20;
         ctx.beginPath();
-        ctx.arc(0, 0, 4.5 + eyeFlare * 4, 0, Math.PI * 2);
+        ctx.arc(0, 0, 4.8 + eyeFlare * 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // Aztec Gold Ear Ornament
+      // Aztec Golden-Tan Ear Spool Ornament
       ctx.fillStyle = "#e2a43b";
-      ctx.beginPath();
-      ctx.arc(-8.5, 1, 3.8, 0, Math.PI * 2);
-      ctx.fill();
       ctx.strokeStyle = "#0b152e";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.fillStyle = "#0b152e";
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(-8.5, 1, 1.5, 0, Math.PI * 2);
+      ctx.arc(-8.5, 1.2, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#7f1d1d";
+      ctx.beginPath();
+      ctx.arc(-8.5, 1.2, 1.9, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.restore();
+      ctx.restore(); // End Head
+      ctx.restore(); // End Coatl
     }
 
     function updateAndDrawEffects(ctx, dt) {
@@ -3908,11 +4003,11 @@
 
         if (wheelState.stage === "idle") {
           const t = wheelState.elapsed * 1.15;
-          coatlX = cx + Math.cos(t) * (radius * 1.34);
-          coatlY = cy + Math.sin(t) * (radius * 1.02);
+          coatlX = cx + Math.cos(t) * (radius * 1.55);
+          coatlY = cy + Math.sin(t * 2) * (radius * 0.62);
           coatlZ = Math.sin(t) >= 0 ? 1 : -1;
-          coatlScale = 0.86 + Math.sin(t) * 0.14;
-          coatlAlpha = coatlZ < 0 ? 0.65 : 1;
+          coatlScale = 0.88 + Math.sin(t) * 0.12;
+          coatlAlpha = coatlZ < 0 ? 0.68 : 1;
         } else if (wheelState.stage === "spinning") {
           const tSec = (now - wheelState.stageStartTime) / 1000;
           const progress = Math.min(1, tSec / wheelState.spinDuration);
@@ -3930,12 +4025,12 @@
           }
 
           if (progress < 0.74) {
-            const f = tSec * 4.2;
-            coatlX = cx + Math.cos(f) * (radius * 1.42);
-            coatlY = cy + Math.sin(f * 2) * (radius * 0.68);
+            const f = tSec * 3.6;
+            coatlX = cx + Math.cos(f) * (radius * 1.62);
+            coatlY = cy + Math.sin(f * 2) * (radius * 0.72);
             coatlZ = Math.sin(f) >= 0 ? 1 : -1;
-            coatlScale = 0.94 + Math.sin(f) * 0.24;
-            coatlAlpha = coatlZ < 0 ? 0.58 : 1;
+            coatlScale = 0.94 + Math.sin(f) * 0.2;
+            coatlAlpha = coatlZ < 0 ? 0.62 : 1;
             sonicBoost = 0.25;
             if (Math.random() < 0.75) spawnCoatlMagicParticle(coatlX, coatlY, false, true);
           } else {
@@ -3949,10 +4044,10 @@
               playCoatlRoarSound();
             }
             coatlZ = -1;
-            coatlX = cx + (1 - diveP) * radius * 0.75 * Math.cos(tSec * 6);
-            coatlY = cy + (1 - diveP) * radius * 0.35;
-            coatlScale = 0.85 + diveP * 0.25;
-            coatlAlpha = Math.max(0.45, 1 - diveP * 0.25);
+            coatlX = cx + (1 - diveP) * radius * 0.85 * Math.cos(tSec * 5) + diveP * 26;
+            coatlY = cy + (1 - diveP) * radius * 0.3;
+            coatlScale = 0.88 + diveP * 0.24;
+            coatlAlpha = Math.max(0.55, 1 - diveP * 0.2);
             eyeFlare = Math.min(1, diveP * 1.4);
             roarAmount = Math.min(1, diveP * 1.5);
             wheelGlow = diveP;
@@ -3976,14 +4071,14 @@
 
           if (bp < 0.45) {
             const p = bp / 0.45;
-            coatlX = cx + Math.sin(p * Math.PI) * 20;
-            coatlY = cy - p * 38;
-            coatlScale = 0.72 + p * 1.48;
+            coatlX = cx - 30 + p * 95;
+            coatlY = cy - p * 34;
+            coatlScale = 0.85 + p * 1.1;
           } else {
             const p = (bp - 0.45) / 0.55;
-            coatlX = cx + Math.sin(p * Math.PI * 1.25) * (radius * 1.2);
-            coatlY = cy - 38 - Math.sin(p * Math.PI) * (radius * 0.75);
-            coatlScale = 2.2 - p * 1.15;
+            coatlX = cx + 65 + Math.sin(p * Math.PI * 1.1) * (radius * 1.15);
+            coatlY = cy - 34 - Math.sin(p * Math.PI) * (radius * 0.72);
+            coatlScale = 1.95 - p * 0.95;
           }
           if (Math.random() < 0.9) spawnCoatlMagicParticle(coatlX, coatlY, true, false);
 
@@ -3992,18 +4087,16 @@
           }
         } else if (wheelState.stage === "revealed") {
           wheelVisible = false;
-          const t = wheelState.elapsed * 1.4;
-          coatlX = cx + Math.cos(t) * (radius * 1.48);
-          coatlY = cy + Math.sin(t) * (radius * 1.12);
+          const t = wheelState.elapsed * 1.3;
+          coatlX = cx + Math.cos(t) * (radius * 1.65);
+          coatlY = cy + Math.sin(t * 2) * (radius * 0.75);
           coatlZ = 1;
           coatlScale = 0.92;
           if (Math.random() < 0.4) spawnCoatlMagicParticle(coatlX, coatlY, false, true);
         }
 
-        const prevHead = wheelState.coatlTrail[0] || { x: coatlX - 1, y: coatlY };
-        const heading = Math.atan2(coatlY - prevHead.y, coatlX - prevHead.x);
-        wheelState.coatlTrail.unshift({ x: coatlX, y: coatlY });
-        if (wheelState.coatlTrail.length > 24) wheelState.coatlTrail.pop();
+        const waveAmp = wheelState.stage === "spinning" ? 0.45 : (wheelState.stage === "bursting" ? 0.2 : 0.3);
+        const heading = updateCoatlSpine(coatlX, coatlY, coatlScale, dt, waveAmp);
 
         // Draw Coatl BEHIND wheel if z < 0
         if (coatlZ < 0) {
